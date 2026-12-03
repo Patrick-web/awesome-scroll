@@ -52,7 +52,8 @@
     "lint": "expo lint",
     "test:parser": "node --no-warnings --import ./scripts/resolve-ts.mjs scripts/check-parser.ts",
     "gen:purify": "node scripts/gen-purify.mjs",
-    "gen:icons": "node scripts/gen-icons.mjs"
+    "gen:icons": "node scripts/gen-icons.mjs",
+    "test:community": "node --no-warnings --import ./scripts/resolve-ts.mjs scripts/check-community.ts"
   },
   "private": true
 }

@@ -34,7 +34,6 @@ export default function SavedScreen() {
     <View style={styles.header}>
       <View style={styles.titleRow}>
         <Text style={styles.title}>Saved</Text>
-        <Text style={styles.count}>{saved.length}</Text>
       </View>
       <View style={styles.actions}>
         <Pill
@@ -118,7 +117,6 @@ const styles = StyleSheet.create({
   header: { paddingTop: 8, paddingBottom: 16, gap: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   title: { fontFamily: fonts.mono, fontSize: 34, fontWeight: '800', color: colors.text },
-  count: { fontFamily: fonts.mono, fontSize: 17, color: colors.textFaint },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pill: {
     minHeight: 36,

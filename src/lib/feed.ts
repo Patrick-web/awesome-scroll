@@ -46,11 +46,28 @@ export function mixSurpriseBatch(
   return shuffle(batch);
 }
 
-/** Choose lists for the next surprise batch, avoiding recently used ones. */
+/** Lists per surprise batch taken from the GitHub topic, when any have loaded. The rest are curated. */
+export const SURPRISE_COMMUNITY_PER_BATCH = 1;
+
+function pickFresh(lists: readonly AwesomeList[], recent: ReadonlySet<string>, count: number, random: () => number) {
+  const pool = lists.filter((l) => !recent.has(l.key));
+  return pickRandom(pool.length >= count ? pool : lists, count, random);
+}
+
+/**
+ * Choose lists for the next surprise batch, avoiding recently used ones. Mostly curated index
+ * lists, plus `SURPRISE_COMMUNITY_PER_BATCH` from the GitHub topic so they stay a side dish.
+ */
 export function pickSurpriseLists(
   lists: readonly AwesomeList[],
   recent: ReadonlySet<string>,
+  random = Math.random,
 ): AwesomeList[] {
-  const pool = lists.filter((l) => !recent.has(l.key));
-  return pickRandom(pool.length >= SURPRISE_LISTS_PER_BATCH ? pool : lists, SURPRISE_LISTS_PER_BATCH);
+  const curated = lists.filter((l) => l.source !== 'github');
+  const community = lists.filter((l) => l.source === 'github');
+  const fromCommunity = community.length ? Math.min(SURPRISE_COMMUNITY_PER_BATCH, community.length) : 0;
+  return [
+    ...pickFresh(curated.length ? curated : lists, recent, SURPRISE_LISTS_PER_BATCH - fromCommunity, random),
+    ...(fromCommunity ? pickFresh(community, recent, fromCommunity, random) : []),
+  ];
 }

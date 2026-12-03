@@ -7,6 +7,7 @@ raw.githubusercontent.com/sindresorhus/awesome/HEAD/readme.md
         │  fetchReadme()                      src/lib/github.ts
         ▼
    parseIndex()  ──►  AwesomeList[]  (~670 lists, 26 categories)
+        │  + api.github.com search topic:awesome  ──►  ~155 more (src/lib/githubTopic.ts)
         │                                     src/lib/catalog.ts
         │  user picks a topic, or "Surprise me" picks random lists
         ▼
@@ -22,7 +23,15 @@ raw.githubusercontent.com/<owner>/<repo>/HEAD/README.md
    <Feed> / <FeedCard>  full-screen vertical pager  src/components/
 ```
 
-No GitHub API calls are made, so there's no rate limit and no token. `raw.githubusercontent.com` allows CORS, so the same code runs on web.
+READMEs and the index never touch the GitHub API, so they have no rate limit and need no token. `raw.githubusercontent.com` allows CORS, so the same code runs on web.
+
+### More on GitHub (the `awesome` topic)
+
+Once the index has loaded, `useIndex` appends community lists from `loadCommunityLists()` (`src/lib/githubTopic.ts`). It's one GitHub search, `topic:awesome stars:>=200 pushed:>{2 years ago} archived:false fork:false` sorted by stars, fetched as 3 pages of 100 without a token and cached for a day. That stays far below the unauthenticated limit of 10 searches a minute, and `api.github.com` allows CORS. If the search fails and there's no cache, there are simply no community lists.
+
+`toCommunityLists()` (`src/lib/githubTopicMeta.ts`, pure, tested by `npm run test:community`) drops repos already in the index, the index repo itself, archived repos and forks. It also drops repos that don't look like lists: the name must contain "awesome", or the description must say curated / list of / collection / resources. It strips emoji and `:shortcode:`s from descriptions. Each remaining repo becomes an `AwesomeList` with `category: "More on GitHub"`, `source: 'github'` and `stars`.
+
+Some tagged repos still aren't lists the parser can read; about a third of the top 300 parse to fewer than 5 items, mostly tables. `loadList()` remembers any list with fewer than 5 items for a week (`empty-lists`), and `useIndex` leaves those out of the community lists. They drop out of Topics and Surprise after their first open. Surprise takes 3 curated lists and 1 community list per batch (`pickSurpriseLists`).
 
 `HEAD` in the raw URL resolves to the repo's default branch, whether it's `main` or `master`. README file names are tried in order: `README.md`, `readme.md`, `Readme.md`, `README.markdown`, `README`.
 
@@ -115,6 +124,8 @@ Everything stays on the device (AsyncStorage, which is `localStorage` on web), u
 |---|---|
 | `cache:index` | Parsed list index, `{ fetchedAt, data }` |
 | `cache:list:<owner>/<repo>` | Parsed items of one list |
+| `cache:community` | GitHub search results for the `awesome` topic (the fields used) |
+| `empty-lists` | Lists that parsed to fewer than 5 items, with when (kept a week) |
 | `saved` | Saved items, newest first |
 | `seen` | Ids of items already shown (last 10,000) |
 | `followed` | Followed lists |

@@ -28,6 +28,7 @@ const ICONS = {
   link: 'link-broken',
   search: 'magnifer-broken',
   clear: 'close-circle-broken',
+  star: 'star-broken',
 };
 
 /** Tab icons: outline normally, filled when selected. */

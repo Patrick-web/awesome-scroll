@@ -12,6 +12,7 @@ Built with [Expo](https://expo.dev) (SDK 58), [Expo Router](https://docs.expo.de
 
 - **Surprise feed**: endless. Each batch takes a few random unseen items from a few random lists.
 - **Topics**: all ~670 awesome lists from the master index, grouped under sticky category headers, with search, category chips, a random pick, and a follow button on every row. Lists you follow or pasted sit in a strip on top. Opening one gives a shuffled feed of that list, unseen items first.
+- **More on GitHub**: popular, recently maintained repos tagged [`awesome`](https://github.com/topics/awesome) that aren't in the index (top 300 by stars, at least 200 stars, pushed in the last two years, filtered to ones that look like lists), shown with star counts as their own Topics section. Surprise mixes one of them into each batch of four lists. Repos that turn out not to be lists are hidden for a week after their first open.
 - **Paste a link**: open any GitHub repo as a feed, including awesome lists that aren't in the index. Paste a URL or `owner/repo` into the Topics search, tap the paste button in the search field, or share a GitHub link to the app from another app's share sheet (share sheet needs a development or release build, not Expo Go). Recently pasted lists are shown at the top of Topics.
 - **Social-style slides**: the live preview fills the whole slide. The name and description sit on top at the bottom left. A rail on the right has the avatar of the list it came from (its **channel**; tap to open it) with a follow badge, then Save, Share, Open and GitHub.
 - **Following tab**: follow a list from the rail's avatar badge or a Topics row. The Following tab mixes entries from every list you follow, unseen first. Tap a chip to open that list, long-press it to unfollow.
@@ -23,7 +24,7 @@ Built with [Expo](https://expo.dev) (SDK 58), [Expo Router](https://docs.expo.de
 - **Haptics** (iOS/Android): a tick as each swipe lands on a new slide (switch off on the Saved tab), and distinct feedback for save/follow on and off, double-tap save, long-press, category chips, the random pick, and paste found / not found. Android uses the system's own haptic effects.
 - **Seen tracking**: items you've already scrolled past are skipped (resettable).
 - **Offline**: parsed lists are cached for 24 hours, and the stale copy is used when there's no connection.
-- **No GitHub token or API**: READMEs come from `raw.githubusercontent.com`, which has no API rate limit.
+- **No GitHub token**: the index and READMEs come from `raw.githubusercontent.com`, which has no API rate limit. The "More on GitHub" lists come from one cached GitHub search a day (three requests); if it's rate-limited or offline, the curated index works on its own.
 
 ## Download (Android)
 
@@ -48,6 +49,7 @@ npm run web        # or open in the browser
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | `expo lint` |
 | `npm run gen:icons` | Regenerate the Solar icon SVGs and tab bar PNGs |
+| `npm run test:community` | Check the "More on GitHub" filter, then parse every community list live and report how many work |
 | `npm run test:parser` | Parse the live index and a sample of lists, and fail on regressions. `npm run test:parser -- 10` also checks 10 random lists. |
 
 ## CI and releases
@@ -107,7 +109,9 @@ src/
     parse.ts                 tolerant awesome-list markdown parser
     catalog.ts               index → lists, README → feed items
     github.ts                raw README fetch, repo URL / pasted-text parsing, preview images
-    lists.ts                 cached loaders
+    lists.ts                 cached loaders, and lists that turned out empty
+    githubTopic.ts           "More on GitHub": the cached topic:awesome search
+    githubTopicMeta.ts       its query, list filter, emoji cleanup and star formatting
     feed.ts                  shuffling and batch mixing
     dialog.ts                showDialog() and the dialog state
     store.ts                 saved, seen, followed and pasted state (useSyncExternalStore)
@@ -130,6 +134,7 @@ src/
 assets/tab-icons/            tab bar icons rendered to PNG (npm run gen:icons)
 scripts/gen-icons.mjs        picks the Solar icons and renders the tab icons
 scripts/check-parser.ts      parser smoke test against live READMEs
+scripts/check-community.ts   community-list filter checks and live parse rate
 .github/workflows/           CI and Android APK builds
 docs/how-it-works.md         data flow, parser rules, feeds, storage
 ```

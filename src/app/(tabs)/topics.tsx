@@ -13,6 +13,7 @@ import { colors, fonts } from '@/constants/theme';
 import { useIndex } from '@/hooks/useIndex';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
 import { showDialog } from '@/lib/dialog';
+import { formatStars } from '@/lib/githubTopicMeta';
 import { pickRandom } from '@/lib/feed';
 import { parseRepoInput } from '@/lib/github';
 import { haptic, toggleHaptic } from '@/lib/haptics';
@@ -78,9 +79,7 @@ export default function TopicsScreen() {
   }, [pasted, followed]);
 
   const categories = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const l of lists ?? []) counts.set(l.category, (counts.get(l.category) ?? 0) + 1);
-    return [...counts].map(([name, count]) => ({ name, count }));
+    return [...new Set((lists ?? []).map((l) => l.category))];
   }, [lists]);
 
   const q = deferredQuery.trim().toLowerCase();
@@ -158,7 +157,6 @@ export default function TopicsScreen() {
           <Text style={styles.title} accessibilityRole="header">
             Topics
           </Text>
-          <Text style={styles.count}>{lists ? `${lists.length} awesome lists` : ' '}</Text>
         </View>
         <Pressable
           onPress={random}
@@ -180,20 +178,9 @@ export default function TopicsScreen() {
         contentContainerStyle={styles.chips}
         keyboardShouldPersistTaps="handled"
       >
-        <CategoryChip
-          label="All"
-          count={lists?.length}
-          selected={category === ALL}
-          onPress={() => selectCategory(ALL)}
-        />
+        <CategoryChip label="All" selected={category === ALL} onPress={() => selectCategory(ALL)} />
         {categories.map((c) => (
-          <CategoryChip
-            key={c.name}
-            label={c.name}
-            count={c.count}
-            selected={category === c.name}
-            onPress={() => selectCategory(c.name)}
-          />
+          <CategoryChip key={c} label={c} selected={category === c} onPress={() => selectCategory(c)} />
         ))}
       </ScrollView>
 
@@ -228,7 +215,6 @@ export default function TopicsScreen() {
               <Text style={styles.sectionLabel} numberOfLines={1}>
                 {section.title.toUpperCase()}
               </Text>
-              <Text style={styles.sectionCount}>{section.data.length}</Text>
             </View>
           )}
           renderItem={({ item }) => (
@@ -295,27 +281,16 @@ function SearchBar({ value, onChange }: { value: string; onChange: (s: string) =
   );
 }
 
-function CategoryChip({
-  label,
-  count,
-  selected,
-  onPress,
-}: {
-  label: string;
-  count?: number;
-  selected: boolean;
-  onPress: () => void;
-}) {
+function CategoryChip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [styles.chip, selected && styles.chipOn, pressed && styles.pressed]}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      accessibilityLabel={count != null ? `${label}, ${count} lists` : label}
+      accessibilityLabel={label}
     >
       <Text style={[styles.chipText, selected && styles.chipTextOn]}>{label}</Text>
-      {count != null ? <Text style={[styles.chipCount, selected && styles.chipTextOn]}>{count}</Text> : null}
     </Pressable>
   );
 }
@@ -340,9 +315,17 @@ const TopicRow = memo(function TopicRow({
       >
         <ChannelAvatar channel={{ ...list, logo: logo ?? list.logo }} size={AVATAR} ringColor={colors.border} />
         <View style={styles.rowText}>
-          <Text style={styles.rowTitle} numberOfLines={1}>
-            {list.title}
-          </Text>
+          <View style={styles.rowTitleLine}>
+            <Text style={[styles.rowTitle, styles.rowTitleFlex]} numberOfLines={1}>
+              {list.title}
+            </Text>
+            {list.stars != null ? (
+              <View style={styles.stars} accessibilityLabel={`${list.stars} stars`}>
+                <RailIcon name={ICON.star} size={13} color={colors.textFaint} />
+                <Text style={styles.starsText}>{formatStars(list.stars)}</Text>
+              </View>
+            ) : null}
+          </View>
           <Text style={styles.rowSub} numberOfLines={1}>
             {list.description || `${list.owner}/${list.repo}`}
           </Text>
@@ -445,7 +428,6 @@ const styles = StyleSheet.create({
   },
   titleText: { flex: 1 },
   title: { fontFamily: fonts.mono, fontSize: 34, fontWeight: '800', color: colors.text, letterSpacing: -0.5 },
-  count: { fontFamily: fonts.mono, fontSize: 14, color: colors.textFaint, marginTop: 2 },
   roundButton: {
     width: 44,
     height: 44,
@@ -482,7 +464,6 @@ const styles = StyleSheet.create({
   },
   chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   chipText: { fontFamily: fonts.mono, fontSize: 14, fontWeight: '600', color: colors.text },
-  chipCount: { fontFamily: fonts.mono, fontSize: 12, fontWeight: '600', color: colors.textFaint },
   chipTextOn: { color: colors.onAccent },
 
   yourLists: { paddingTop: 4, paddingBottom: 8 },
@@ -505,7 +486,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
     color: colors.textMuted,
   },
-  sectionCount: { fontFamily: fonts.mono, fontSize: 12, fontWeight: '600', color: colors.textFaint },
 
   row: {
     flexDirection: 'row',
@@ -523,6 +503,10 @@ const styles = StyleSheet.create({
   },
   rowText: { flex: 1, minWidth: 0 },
   rowTitle: { fontFamily: fonts.mono, fontSize: 16, fontWeight: '600', color: colors.text },
+  rowTitleLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rowTitleFlex: { flexShrink: 1 },
+  stars: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  starsText: { fontFamily: fonts.mono, fontSize: 12, color: colors.textFaint },
   rowSub: { fontFamily: fonts.sans, fontSize: 14, color: colors.textMuted, marginTop: 2 },
   separator: {
     height: StyleSheet.hairlineWidth,
