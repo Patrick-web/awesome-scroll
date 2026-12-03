@@ -22,6 +22,8 @@
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~58.0.4",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -31,7 +33,7 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-    "test:parser": "node scripts/check-parser.ts"
+    "test:parser": "node --no-warnings --import ./scripts/resolve-ts.mjs scripts/check-parser.ts"
   },
   "private": true
 }
