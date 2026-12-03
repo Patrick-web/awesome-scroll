@@ -11,9 +11,6 @@ import { SCANLINES } from './veils/scanlines';
 
 /** How long the dissolve takes once the page is ready. */
 const REVEAL_MS = 750;
-/** Give up on a page that never paints and dissolve to the placeholder card. */
-const GIVE_UP_MS = 12_000;
-
 /** Compiled once per style. */
 const EFFECTS: Record<VeilStyle, SkRuntimeEffect | null> = {
   aurora: Skia.RuntimeEffect.Make(AURORA),
@@ -28,10 +25,8 @@ function hexToRgb(hex: string): [number, number, number] {
 type Props = {
   /** The slide's two aurora colours (`auroraFor(id)`), so each slide looks different. */
   palette: readonly [string, string];
-  /** The live preview has painted (or there is none): dissolve away. */
-  revealed: boolean;
-  /** Only the slide on screen counts towards giving up. */
-  active: boolean;
+  /** The slide is open (`useSlideOpen`): its page painted, or it took too long. Dissolve away. */
+  open: boolean;
 };
 
 /**
@@ -39,13 +34,11 @@ type Props = {
  * it. The style (aurora or scanlines) is a setting on the Saved tab. Unmounts itself once the dissolve has finished, so finished slides cost
  * nothing. Never shown for slides that were ready before you got there.
  */
-export const LoadingVeil = memo(function LoadingVeil({ palette, revealed, active }: Props) {
+export const LoadingVeil = memo(function LoadingVeil({ palette, open }: Props) {
   const effect = EFFECTS[useStore().veil];
   const [size, setSize] = useState({ width: 0, height: 0 });
   // Ready before the veil was ever needed: don't show it at all.
-  const [done, setDone] = useState(revealed);
-  const [gaveUp, setGaveUp] = useState(false);
-  const open = revealed || gaveUp;
+  const [done, setDone] = useState(open);
 
   const clock = useClock();
   const reveal = useSharedValue(-0.15);
@@ -59,12 +52,6 @@ export const LoadingVeil = memo(function LoadingVeil({ palette, revealed, active
   useEffect(() => {
     if (!open) reveal.value = -0.15;
   }, [open, reveal]);
-
-  useEffect(() => {
-    if (!active || open) return;
-    const t = setTimeout(() => setGaveUp(true), GIVE_UP_MS);
-    return () => clearTimeout(t);
-  }, [active, open]);
 
   useEffect(() => {
     if (!open || done) return;

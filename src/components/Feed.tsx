@@ -1,5 +1,5 @@
 import { useIsFocused } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -18,6 +18,7 @@ import { ICON } from '@/constants/icons';
 import { auroraFor, colors, fonts } from '@/constants/theme';
 import { PREFETCH_THRESHOLD } from '@/hooks/useFeed';
 import { channelOf, useIndex } from '@/hooks/useIndex';
+import { useSlideOpen } from '@/hooks/useSlideOpen';
 import { haptic } from '@/lib/haptics';
 import { getSwipeTick, markSeen, useStore } from '@/lib/store';
 import type { FeedItem } from '@/lib/types';
@@ -244,14 +245,12 @@ export function Feed({
           const channel = channelOf(item.list, lists);
           return (
             <OverlayFrame key={item.id} top={index * height} height={height} scrollY={scrollY}>
-              <LoadingVeil
-                palette={auroraFor(item.id)}
-                revealed={shownIds.has(item.id) || failedIds.has(item.id)}
-                active={index === current && focused}
-              />
-              <SlideOverlay
+              <SlideLayer
                 item={item}
                 channel={channel}
+                height={height}
+                revealed={shownIds.has(item.id) || failedIds.has(item.id)}
+                active={index === current && focused}
                 saved={savedIds.has(item.id)}
                 followed={followedKeys.has(channel.key)}
                 inChannel={channel.key === channelKey}
@@ -301,6 +300,21 @@ export function Feed({
         </View>
       )}
     </View>
+  );
+}
+
+/** A slide's loading veil and overlay, opening together once its page is ready. */
+function SlideLayer({
+  revealed,
+  active,
+  ...overlay
+}: Omit<ComponentProps<typeof SlideOverlay>, 'open'> & { revealed: boolean; active: boolean }) {
+  const open = useSlideOpen(revealed, active);
+  return (
+    <>
+      <LoadingVeil palette={auroraFor(overlay.item.id)} open={open} />
+      <SlideOverlay {...overlay} open={open} />
+    </>
   );
 }
 

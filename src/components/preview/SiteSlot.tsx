@@ -48,7 +48,6 @@ export const SiteSlot = memo(function SiteSlot({ url, onReady, padTop = 0 }: Pro
         setSupportMultipleWindows={false}
         mediaPlaybackRequiresUserAction
         allowsInlineMediaPlayback={false}
-        forceDarkOn
         style={styles.web}
       />
     </View>
