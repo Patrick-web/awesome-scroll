@@ -1,15 +1,22 @@
 import { router } from 'expo-router';
-import { Platform, Share } from 'react-native';
+import { Linking, Platform, Share } from 'react-native';
+
+import { getLinksIn } from './store';
 
 import type { FeedItem, RepoRef } from './types';
 
 /**
- * Open a link. On iOS/Android this pushes the in-app browser screen. On web it
- * opens a new tab, since most sites refuse to be embedded in another page.
+ * Open a link. On iOS/Android this pushes the in-app browser screen, or hands it to the system
+ * browser if that's chosen in Settings. On web it opens a new tab, since most sites refuse to be
+ * embedded in another page.
  */
 export function openLink(url: string, title?: string) {
   if (Platform.OS === 'web') {
     window.open(url, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  if (getLinksIn() === 'system') {
+    void Linking.openURL(url);
     return;
   }
   router.push({ pathname: '/browser', params: { url, title: title ?? '' } });

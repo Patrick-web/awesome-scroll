@@ -1,6 +1,10 @@
+import { router, usePathname } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
+import { useEffect } from 'react';
 
 import { colors } from '@/constants/theme';
+import { getStartTab } from '@/lib/store';
+import { useTabBarHidden } from '@/lib/tabBar';
 
 /** Solar icons (Broken, Bold when selected), rendered to PNG by scripts/gen-icons.mjs. */
 const TAB_ICONS = {
@@ -23,11 +27,25 @@ const TAB_ICONS = {
 };
 
 export default function TabsLayout() {
+  const hidden = useTabBarHidden();
+  // Open on the tab chosen in Settings, unless the app was opened on some other screen (a link).
+  const pathname = usePathname();
+  useEffect(() => {
+    const start = getStartTab();
+    if (start !== 'index' && pathname === '/') router.replace(`/${start}`);
+    // Only on launch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
-    <NativeTabs backgroundColor={colors.background} tintColor={colors.accent} iconColor={colors.textMuted}>
+    <NativeTabs
+      hidden={hidden}
+      backgroundColor={colors.background}
+      tintColor={colors.accent}
+      iconColor={colors.textMuted}
+    >
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Icon src={TAB_ICONS.surprise} renderingMode="template" />
-        <NativeTabs.Trigger.Label>Surprise</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Explore</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="following">
         <NativeTabs.Trigger.Icon src={TAB_ICONS.following} renderingMode="template" />

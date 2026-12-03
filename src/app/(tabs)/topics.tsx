@@ -1,16 +1,32 @@
 import * as Clipboard from 'expo-clipboard';
-import { router } from 'expo-router';
-import { memo, useDeferredValue, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type SectionListData } from 'react-native';
+import { router, useIsFocused } from 'expo-router';
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import {
+  Keyboard,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type SectionListData,
+} from 'react-native';
 import { SectionList, type SectionListRef } from '@legendapp/list/section-list';
+import { GestureDetector, ScrollView as GestureScrollView } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CategoryChips, type ChipItem } from '@/components/CategoryChips';
 import { ChannelChip } from '@/components/ChannelChip';
 import { RailIcon } from '@/components/RailButton';
 import { ChannelAvatar } from '@/components/SlideOverlay';
 import { ICON } from '@/constants/icons';
 import { colors, fonts } from '@/constants/theme';
 import { useIndex } from '@/hooks/useIndex';
+import { usePullToExpand } from '@/hooks/usePullToExpand';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
 import { showDialog } from '@/lib/dialog';
 import { formatStars } from '@/lib/githubTopicMeta';
@@ -19,6 +35,7 @@ import { parseRepoInput } from '@/lib/github';
 import { haptic, toggleHaptic } from '@/lib/haptics';
 import { openRepoFeed } from '@/lib/links';
 import { toggleFollow, useStore } from '@/lib/store';
+import { setTabBarHidden } from '@/lib/tabBar';
 import type { AwesomeList, RepoRef } from '@/lib/types';
 
 const ALL = '__all__';
@@ -28,6 +45,7 @@ const AVATAR = 40;
 const ROW_HEIGHT = 68;
 
 function openTopic(list: AwesomeList) {
+  Keyboard.dismiss();
   router.push({
     pathname: '/topic/[owner]/[repo]',
     params: { owner: list.owner, repo: list.repo },
@@ -83,17 +101,28 @@ export default function TopicsScreen() {
   }, [lists]);
 
   const q = deferredQuery.trim().toLowerCase();
-  const filtered = useMemo(
-    () =>
-      (lists ?? []).filter(
-        (l) =>
-          (category === ALL || l.category === category) &&
-          (!q || l.title.toLowerCase().includes(q) || l.description.toLowerCase().includes(q) || l.key.includes(q)),
-      ),
-    [lists, category, q],
-  );
+  const filtered = useMemo(() => {
+    const matches = (lists ?? []).filter(
+      (l) =>
+        (category === ALL || l.category === category) &&
+        (!q || l.title.toLowerCase().includes(q) || l.description.toLowerCase().includes(q) || l.key.includes(q)),
+    );
+    if (!q) return matches;
+    // Best matches first: title starts with the query, then title contains it, then the rest;
+    // curated lists before "More on GitHub" ones. Stable, so index order breaks ties.
+    const rank = (l: AwesomeList) => {
+      const t = l.title.toLowerCase();
+      return (t.startsWith(q) ? 0 : t.includes(q) ? 2 : 4) + (l.source === 'github' ? 1 : 0);
+    };
+    return matches
+      .map((l, i) => ({ l, i, r: rank(l) }))
+      .sort((a, b) => a.r - b.r || a.i - b.i)
+      .map((x) => x.l);
+  }, [lists, category, q]);
 
   const sections = useMemo<Section[]>(() => {
+    // Search results are one ranked list, without category headers.
+    if (q) return filtered.length ? [{ key: 'results', title: '', data: filtered }] : [];
     const by = new Map<string, AwesomeList[]>();
     for (const l of filtered) {
       const arr = by.get(l.category);
@@ -101,7 +130,7 @@ export default function TopicsScreen() {
       else by.set(l.category, [l]);
     }
     return [...by].map(([title, data]) => ({ key: title, title, data }));
-  }, [filtered]);
+  }, [filtered, q]);
 
   // A typed or pasted URL / owner/repo gets an "open as feed" card on top.
   const linkRef = useMemo(() => (/[/.]/.test(deferredQuery) ? parseRepoInput(deferredQuery) : null), [deferredQuery]);
@@ -118,6 +147,41 @@ export default function TopicsScreen() {
     pasted.forEach((l) => add(l, 'pasted'));
     return out;
   }, [followed, pasted]);
+
+  const chipItems = useMemo<ChipItem[]>(
+    () => [{ key: ALL, label: 'All' }, ...categories.map((c) => ({ key: c, label: c }))],
+    [categories],
+  );
+
+  // Pull down at the top of the list to see every category as a paged grid.
+  const [chipsExpanded, setChipsExpanded] = useState(false);
+  const expandChips = () => {
+    if (chipsExpanded) return;
+    haptic('select');
+    setChipsExpanded(true);
+    // The grid opens at the top of the list; undo any drift from the pull.
+    void listRef.current?.scrollToOffset({ offset: 0, animated: true });
+  };
+  // 0 = row, 1 = grid; a pull drives it directly, the chips animate the rest.
+  const chipsProgress = useSharedValue(0);
+  // The grid is drawn over the list; slide the list down with it (a transform, so its scroll is untouched).
+  const chipsExtra = useSharedValue(0);
+  const belowChips = useAnimatedStyle(() => ({
+    transform: [{ translateY: chipsProgress.get() * chipsExtra.get() }],
+  }));
+  const pull = usePullToExpand({ progress: chipsProgress, expanded: chipsExpanded, onOpen: expandChips });
+  const onListScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = e.nativeEvent.contentOffset.y;
+    pull.atTop.set(y <= 1);
+    if (chipsExpanded && y > 8) setChipsExpanded(false);
+  };
+
+  // The tab bar hides while the search field is focused; always bring it back when leaving.
+  const isFocused = useIsFocused();
+  useEffect(() => {
+    if (!isFocused) setTabBarHidden(false);
+  }, [isFocused]);
+  useEffect(() => () => setTabBarHidden(false), []);
 
   const selectCategory = (c: string) => {
     if (c !== category) haptic('select');
@@ -169,20 +233,25 @@ export default function TopicsScreen() {
         </Pressable>
       </View>
 
-      <SearchBar value={query} onChange={setQuery} />
+      <SearchBar
+        value={query}
+        onChange={setQuery}
+        onFocus={() => {
+          setChipsExpanded(false);
+          setTabBarHidden(true);
+        }}
+        onBlur={() => setTabBarHidden(false)}
+      />
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.chipsScroll}
-        contentContainerStyle={styles.chips}
-        keyboardShouldPersistTaps="handled"
-      >
-        <CategoryChip label="All" selected={category === ALL} onPress={() => selectCategory(ALL)} />
-        {categories.map((c) => (
-          <CategoryChip key={c} label={c} selected={category === c} onPress={() => selectCategory(c)} />
-        ))}
-      </ScrollView>
+      <CategoryChips
+        items={chipItems}
+        selected={category}
+        onSelect={selectCategory}
+        expanded={chipsExpanded}
+        onCollapse={() => setChipsExpanded(false)}
+        progress={chipsProgress}
+        extraHeight={chipsExtra}
+      />
 
       {!lists ? (
         error ? (
@@ -194,55 +263,88 @@ export default function TopicsScreen() {
           <Skeleton />
         )
       ) : (
-        <SectionList<AwesomeList, Section>
-          ref={listRef}
-          sections={sections}
-          keyExtractor={(l) => l.key}
-          stickySectionHeadersEnabled
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          estimatedItemSize={ROW_HEIGHT}
-          // Rows hold press and follow state; remount rather than recycle them.
-          recycleItems={false}
-          // Rows and separators have fixed heights; section headers are measured.
-          getFixedItemSize={(info) =>
-            info.type === 'item' ? ROW_HEIGHT : info.type === 'item-separator' ? StyleSheet.hairlineWidth : undefined
-          }
-          contentContainerStyle={{ paddingBottom: bottom }}
-          ListHeaderComponent={header}
-          renderSectionHeader={({ section }: { section: SectionListData<AwesomeList, Section> }) => (
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionLabel} numberOfLines={1}>
-                {section.title.toUpperCase()}
-              </Text>
-            </View>
-          )}
-          renderItem={({ item }) => (
-            <TopicRow list={item} logo={logos.get(item.key)} followed={followedKeys.has(item.key)} />
-          )}
-          ItemSeparatorComponent={Separator}
-          ListEmptyComponent={
-            linkRef ? undefined : (
-              <View style={styles.empty}>
-                <Text style={styles.emptyTitle}>{`No lists match "${deferredQuery.trim()}"`}</Text>
-                <Text style={styles.emptyBody}>Paste a GitHub link to open any awesome list as a feed.</Text>
-                <PillButton icon={ICON.paste} label="Paste link" onPress={() => void pasteLink()} />
-              </View>
-            )
-          }
-        />
+        <GestureDetector gesture={pull.gesture}>
+          <Animated.View style={[styles.flex, belowChips]}>
+            <SectionList<AwesomeList, Section>
+              ref={listRef}
+              sections={sections}
+              keyExtractor={(l) => l.key}
+              stickySectionHeadersEnabled
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              estimatedItemSize={ROW_HEIGHT}
+              // Rows hold press and follow state; remount rather than recycle them.
+              recycleItems={false}
+              // Rows and separators have fixed heights; section headers are measured.
+              getFixedItemSize={(info) =>
+                info.type === 'item'
+                  ? ROW_HEIGHT
+                  : info.type === 'item-separator'
+                    ? StyleSheet.hairlineWidth
+                    : undefined
+              }
+              contentContainerStyle={{ paddingBottom: bottom }}
+              ListHeaderComponent={header}
+              onScroll={onListScroll}
+              scrollEventThrottle={16}
+              // Gesture-aware scroll view, so the pull gesture and scrolling run together.
+              renderScrollComponent={(props) => <GestureScrollView {...props} simultaneousWith={pull.gesture} />}
+              renderSectionHeader={({ section }: { section: SectionListData<AwesomeList, Section> }) =>
+                section.title ? (
+                  <View style={styles.sectionHeader}>
+                    <Text style={styles.sectionLabel} numberOfLines={1}>
+                      {section.title.toUpperCase()}
+                    </Text>
+                  </View>
+                ) : null
+              }
+              renderItem={({ item }) => (
+                <TopicRow list={item} logo={logos.get(item.key)} followed={followedKeys.has(item.key)} />
+              )}
+              ItemSeparatorComponent={Separator}
+              ListEmptyComponent={
+                linkRef ? undefined : (
+                  <View style={styles.empty}>
+                    <Text style={styles.emptyTitle}>{`No lists match "${deferredQuery.trim()}"`}</Text>
+                    <Text style={styles.emptyBody}>Paste a GitHub link to open any awesome list as a feed.</Text>
+                    <PillButton icon={ICON.paste} label="Paste link" onPress={() => void pasteLink()} />
+                  </View>
+                )
+              }
+            />
+          </Animated.View>
+        </GestureDetector>
       )}
     </View>
   );
 }
 
-function SearchBar({ value, onChange }: { value: string; onChange: (s: string) => void }) {
+function SearchBar({
+  value,
+  onChange,
+  onFocus,
+  onBlur,
+}: {
+  value: string;
+  onChange: (s: string) => void;
+  onFocus: () => void;
+  onBlur: () => void;
+}) {
+  // Closing the keyboard (e.g. Android's back key) doesn't unfocus the field; do it, so the tab bar returns.
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidHide', () => input.current?.blur());
+    return () => sub.remove();
+  }, []);
   return (
     <View style={styles.search}>
       <RailIcon name={ICON.search} size={18} color={colors.textMuted} />
       <TextInput
+        ref={input}
         value={value}
         onChangeText={onChange}
+        onFocus={onFocus}
+        onBlur={onBlur}
         placeholder="Search lists or paste a GitHub link"
         placeholderTextColor={colors.textFaint}
         style={styles.searchInput}
@@ -278,20 +380,6 @@ function SearchBar({ value, onChange }: { value: string; onChange: (s: string) =
         </Pressable>
       )}
     </View>
-  );
-}
-
-function CategoryChip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [styles.chip, selected && styles.chipOn, pressed && styles.pressed]}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      accessibilityLabel={label}
-    >
-      <Text style={[styles.chipText, selected && styles.chipTextOn]}>{label}</Text>
-    </Pressable>
   );
 }
 
@@ -416,6 +504,7 @@ function Skeleton() {
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   root: { flex: 1, backgroundColor: colors.background },
   pressed: { opacity: 0.6 },
 
@@ -448,23 +537,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceRaised,
   },
   searchInput: { fontFamily: fonts.sans, flex: 1, height: '100%', fontSize: 16, color: colors.text, padding: 0 },
-
-  // Don't let the list below squeeze the chip row (react-native-web shrinks it to nothing).
-  chipsScroll: { flexGrow: 0, flexShrink: 0 },
-  chips: { paddingHorizontal: 16, paddingVertical: 12, gap: 8 },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    height: 34,
-    paddingHorizontal: 14,
-    borderRadius: 17,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  chipText: { fontFamily: fonts.mono, fontSize: 14, fontWeight: '600', color: colors.text },
-  chipTextOn: { color: colors.onAccent },
 
   yourLists: { paddingTop: 4, paddingBottom: 8 },
   inset: { paddingHorizontal: 16 },

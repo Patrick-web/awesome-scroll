@@ -21,7 +21,25 @@ type State = {
   veil: VeilStyle;
   /** A light tick each time a swipe lands on a new slide. */
   swipeTick: boolean;
+  /** Tab the app opens on. */
+  startTab: StartTab;
+  /** Darken websites that have no dark theme (Android WebView only). */
+  forceDark: boolean;
+  /** Where links open: the in-app browser, or the system's default browser. */
+  linksIn: LinksIn;
 };
+
+export const START_TABS = ['index', 'following', 'topics', 'saved'] as const;
+export type StartTab = (typeof START_TABS)[number];
+export const START_TAB_LABELS: Record<StartTab, string> = {
+  index: 'Explore',
+  following: 'Following',
+  topics: 'Topics',
+  saved: 'Saved',
+};
+export const LINKS_IN = ['app', 'system'] as const;
+export type LinksIn = (typeof LINKS_IN)[number];
+export const LINKS_IN_LABELS: Record<LinksIn, string> = { app: 'In-app browser', system: 'System browser' };
 
 /** Cap the seen history so storage stays small. Oldest ids are dropped first. */
 const MAX_SEEN = 10_000;
@@ -35,6 +53,9 @@ let state: State = {
   followed: [],
   veil: 'scanlines',
   swipeTick: true,
+  startTab: 'index',
+  forceDark: false,
+  linksIn: 'app',
 };
 const listeners = new Set<() => void>();
 let seenOrder: string[] = [];
@@ -55,13 +76,16 @@ let hydrating: Promise<void> | undefined;
 /** Load saved items and seen history from storage. Safe to call repeatedly. */
 export function hydrate(): Promise<void> {
   hydrating ??= (async () => {
-    const [saved, seen, pasted, followed, veil, swipeTick] = await Promise.all([
+    const [saved, seen, pasted, followed, veil, swipeTick, startTab, forceDark, linksIn] = await Promise.all([
       getJSON<FeedItem[]>('saved'),
       getJSON<string[]>('seen'),
       getJSON<AwesomeList[]>('pasted'),
       getJSON<AwesomeList[]>('followed'),
       getJSON<VeilStyle>('veil'),
       getJSON<boolean>('swipeTick'),
+      getJSON<StartTab>('startTab'),
+      getJSON<boolean>('forceDark'),
+      getJSON<LinksIn>('linksIn'),
     ]);
     seenOrder = seen ?? [];
     emit({
@@ -72,6 +96,9 @@ export function hydrate(): Promise<void> {
       followed: followed ?? [],
       veil: veil && VEIL_STYLES.includes(veil) ? veil : 'scanlines',
       swipeTick: swipeTick ?? true,
+      startTab: startTab && START_TABS.includes(startTab) ? startTab : 'index',
+      forceDark: forceDark ?? false,
+      linksIn: linksIn && LINKS_IN.includes(linksIn) ? linksIn : 'app',
     });
   })();
   return hydrating;
@@ -157,6 +184,31 @@ export function setVeil(veil: VeilStyle) {
 export function setSwipeTick(swipeTick: boolean) {
   emit({ swipeTick });
   void setJSON('swipeTick', swipeTick);
+}
+
+export function setStartTab(startTab: StartTab) {
+  emit({ startTab });
+  void setJSON('startTab', startTab);
+}
+
+export function setForceDark(forceDark: boolean) {
+  emit({ forceDark });
+  void setJSON('forceDark', forceDark);
+}
+
+export function setLinksIn(linksIn: LinksIn) {
+  emit({ linksIn });
+  void setJSON('linksIn', linksIn);
+}
+
+/** The start-tab setting, read once on launch. */
+export function getStartTab(): StartTab {
+  return state.startTab;
+}
+
+/** Current link setting, for event handlers. */
+export function getLinksIn(): LinksIn {
+  return state.linksIn;
 }
 
 /** Current swipe-tick setting, for event handlers. */

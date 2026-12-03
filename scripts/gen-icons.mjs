@@ -1,6 +1,8 @@
 // Generates the app's icons from the Solar set (Iconify, CC BY 4.0, by 480 Design), "Broken" style.
+// A name with a prefix ("akar-icons:github-outline-fill") comes from that Iconify set instead (Akar, MIT).
 //   src/constants/generated/solarIcons.ts  SVG bodies for in-app icons (drawn with react-native-svg)
 //   assets/tab-icons/*.png                 tab bar icons (@1x/@2x/@3x), since native tabs take images
+//   assets/settings-icons/*.png            Android settings list icons (Compose Icon takes images)
 // Run: npm run gen:icons
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -8,6 +10,7 @@ import { Resvg } from '@resvg/resvg-js';
 
 const require = createRequire(import.meta.url);
 const set = require('@iconify-json/solar/icons.json');
+const OTHER_SETS = { 'akar-icons': require('@iconify-json/akar-icons/icons.json') };
 
 /** App name → Solar icon name. */
 const ICONS = {
@@ -17,10 +20,10 @@ const ICONS = {
   reload: 'restart-broken',
   share: 'share-broken',
   browser: 'global-broken',
-  github: 'code-broken',
+  github: 'akar-icons:github-outline-fill',
   save: 'bookmark-broken',
   saved: 'bookmark-bold',
-  expand: 'maximize-broken',
+  expand: 'full-screen-broken',
   follow: 'add-circle-broken',
   following: 'check-circle-broken',
   random: 'shuffle-broken',
@@ -29,21 +32,29 @@ const ICONS = {
   search: 'magnifer-broken',
   clear: 'close-circle-broken',
   star: 'star-broken',
+  settings: 'settings-broken',
 };
 
 /** Tab icons: outline normally, filled when selected. */
 const TABS = {
-  surprise: ['stars-broken', 'stars-bold'],
-  following: ['users-group-rounded-broken', 'users-group-rounded-bold'],
+  surprise: ['feed-broken', 'feed-bold'],
+  following: ['file-stack-broken', 'file-stack-bold'],
   topics: ['widget-broken', 'widget-bold'],
   saved: ['bookmark-broken', 'bookmark-bold'],
 };
 
-function body(name) {
-  if (set.icons[name]) return set.icons[name].body;
-  const alias = set.aliases?.[name];
-  if (alias) return body(alias.parent);
-  throw new Error(`No Solar icon "${name}"`);
+function body(name, from = set) {
+  const [prefix, rest] = name.includes(':') ? name.split(':') : [null, name];
+  if (prefix) {
+    if (!OTHER_SETS[prefix]) throw new Error(`Unknown icon set "${prefix}"`);
+    return body(rest, OTHER_SETS[prefix]);
+  }
+  // Every set used here is 24×24, so one viewBox fits all.
+  if ((from.width ?? 24) !== 24) throw new Error(`Icon "${name}" is not 24×24`);
+  if (from.icons[name]) return from.icons[name].body;
+  const alias = from.aliases?.[name];
+  if (alias) return body(alias.parent, from);
+  throw new Error(`No icon "${name}"`);
 }
 
 const size = set.width ?? 24;
@@ -66,4 +77,25 @@ for (const [tab, names] of Object.entries(TABS)) {
     }
   });
 }
-console.log(`${Object.keys(ICONS).length} icons, ${Object.keys(TABS).length * 2} tab icons`);
+/** Settings list icons for Android (Compose `Icon` takes an image), rendered to PNG like the tab icons. */
+const SETTINGS = {
+  general: 'settings-broken',
+  browsing: 'global-broken',
+  feed: 'feed-broken',
+  data: 'database-broken',
+  about: 'info-circle-broken',
+  chevron: 'alt-arrow-right-broken',
+};
+mkdirSync('assets/settings-icons', { recursive: true });
+const SETTINGS_PT = 24;
+for (const [name, icon] of Object.entries(SETTINGS)) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" color="#ffffff">${body(icon)}</svg>`;
+  for (const scale of [1, 2, 3]) {
+    const png = new Resvg(svg, { fitTo: { mode: 'width', value: SETTINGS_PT * scale } }).render().asPng();
+    writeFileSync(`assets/settings-icons/${name}${scale > 1 ? `@${scale}x` : ''}.png`, png);
+  }
+}
+
+console.log(
+  `${Object.keys(ICONS).length} icons, ${Object.keys(TABS).length * 2} tab icons, ${Object.keys(SETTINGS).length} settings icons`,
+);

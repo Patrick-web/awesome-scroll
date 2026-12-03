@@ -6,6 +6,7 @@ import { WebView, type WebViewNavigation } from 'react-native-webview';
 import type { WebViewProgressEvent } from 'react-native-webview/lib/WebViewTypes';
 
 import { colors } from '@/constants/theme';
+import { useStore } from '@/lib/store';
 import { displayHost, shareItem } from '@/lib/links';
 
 import { ICON, IconButton, SheetHeader } from './SheetHeader';
@@ -19,6 +20,7 @@ type Props = { url: string; title?: string; onClose: () => void };
  */
 export function InAppBrowser({ url, title, onClose }: Props) {
   const insets = useSafeAreaInsets();
+  const { forceDark } = useStore();
   const web = useRef<WebView<object>>(null);
   const [nav, setNav] = useState({ url, title: title ?? '', canGoBack: false, canGoForward: false });
   const [progress, setProgress] = useState(0);
@@ -38,12 +40,13 @@ export function InAppBrowser({ url, title, onClose }: Props) {
       <WebView<object>
         ref={web}
         source={{ uri: url }}
+        // Settings > Force dark mode (Android only).
+        forceDarkOn={forceDark}
         style={styles.web}
         onNavigationStateChange={onNavigationStateChange}
         onLoadProgress={(e: WebViewProgressEvent) => setProgress(e.nativeEvent.progress)}
         allowsBackForwardNavigationGestures
         pullToRefreshEnabled
-        forceDarkOn
         setSupportMultipleWindows={false}
       />
       <View style={[styles.toolbar, { paddingBottom: Math.max(insets.bottom, 8) }]}>

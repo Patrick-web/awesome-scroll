@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 import { colors, hexColors } from '@/constants/theme';
+import { useStore } from '@/lib/store';
 
 /**
  * Empty page used to unload a site. Not `{ uri: 'about:blank' }`: on iOS,
@@ -25,6 +26,7 @@ type Props = {
  * page as soon as you move on.
  */
 export const SiteSlot = memo(function SiteSlot({ url, onReady, padTop = 0 }: Props) {
+  const { forceDark } = useStore();
   const onReadyRef = useRef(onReady);
   useEffect(() => {
     onReadyRef.current = onReady;
@@ -45,6 +47,8 @@ export const SiteSlot = memo(function SiteSlot({ url, onReady, padTop = 0 }: Pro
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
         overScrollMode="never"
+        // Settings > Force dark mode (Android only; iOS has no equivalent).
+        forceDarkOn={forceDark}
         setSupportMultipleWindows={false}
         mediaPlaybackRequiresUserAction
         allowsInlineMediaPlayback={false}
