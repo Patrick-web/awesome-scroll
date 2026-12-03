@@ -4,6 +4,7 @@ import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
 import { colors } from '@/constants/theme';
 import { parseBridgeMessage, readmeDocument, setContentScript } from '@/lib/readmeHtml';
+import { README_ORIGINS, readmeOnlyNavigation } from '@/lib/readmeNavigation';
 
 /** Loaded once per slot; README content is swapped in with injected JS. */
 const SHELL = { html: readmeDocument({ preview: true, bridge: true }) };
@@ -51,7 +52,7 @@ export const ReadmeSlot = memo(function ReadmeSlot({ html, onReady, padTop }: Pr
     <WebView<object>
       ref={web}
       source={SHELL}
-      originWhitelist={['about:*', 'data:*']}
+      originWhitelist={README_ORIGINS}
       onMessage={onMessage}
       // A reload (e.g. the OS killed the web content process) re-sends `shell`.
       onContentProcessDidTerminate={() => {
@@ -62,7 +63,8 @@ export const ReadmeSlot = memo(function ReadmeSlot({ html, onReady, padTop }: Pr
         setShellReady(false);
         web.current?.reload();
       }}
-      onShouldStartLoadWithRequest={(r) => r.url.startsWith('about:') || r.url.startsWith('data:')}
+      // Only the document itself and in-page anchors; links go through onMessage.
+      onShouldStartLoadWithRequest={readmeOnlyNavigation}
       scrollEnabled={false}
       showsVerticalScrollIndicator={false}
       showsHorizontalScrollIndicator={false}

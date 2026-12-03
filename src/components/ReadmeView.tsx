@@ -4,6 +4,7 @@ import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { colors } from '@/constants/theme';
 import { openLink } from '@/lib/links';
 import { parseBridgeMessage, readmeDocument } from '@/lib/readmeHtml';
+import { README_ORIGINS, readmeOnlyNavigation } from '@/lib/readmeNavigation';
 
 /** Scrollable, full README. Link taps open the in-app browser. */
 export function ReadmeView({ html }: { html: string }) {
@@ -14,10 +15,10 @@ export function ReadmeView({ html }: { html: string }) {
   return (
     <WebView<object>
       source={{ html: readmeDocument({ body: html, bridge: true }) }}
-      originWhitelist={['about:*', 'data:*']}
+      originWhitelist={README_ORIGINS}
       onMessage={onMessage}
       // Only the document itself and in-page anchors; links go through onMessage.
-      onShouldStartLoadWithRequest={(r) => r.url.startsWith('about:') || r.url.startsWith('data:')}
+      onShouldStartLoadWithRequest={readmeOnlyNavigation}
       setSupportMultipleWindows={false}
       mediaPlaybackRequiresUserAction
       style={styles.web}

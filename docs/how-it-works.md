@@ -63,8 +63,8 @@ A few lists don't use bullets at all. Some use tables, some use one heading per 
 
 **Pasted links**: `parseRepoInput()` (`src/lib/github.ts`) finds a repo in pasted or shared text. It accepts github.com URLs with any sub-path, scheme-less URLs, `raw.githubusercontent.com`, `owner.github.io/repo`, and bare `owner/repo` when that's all that was pasted. `useList()` returns a made-up list (category `Pasted`) for repos that aren't in the index, so any repo opens through the normal topic feed and parser. Repos that turn out to have entries go into a "recently pasted" list (last 10, in storage) shown at the top of Topics. There are three ways in:
 
-- the Topics search field (a pasted URL adds an "open as feed" row)
-- **📋 Paste link** (`expo-clipboard`)
+- the Topics search field (a pasted URL adds an "open as feed" card)
+- the paste button in the search field (`expo-clipboard`)
 - the OS share sheet (`expo-share-intent`, `src/components/ShareIntentHandler.tsx`)
 
 The share sheet is native code, so it's switched off in Expo Go and on web. It works in development and release builds. On iOS the share extension reopens the app with a `dataUrl=` deep link, which `src/app/+native-intent.ts` sends to `/`. Building the iOS extension on EAS needs a single extension target (see the expo-share-intent README).
@@ -77,7 +77,7 @@ Each slide is full screen, in three layers:
 
 1. `FeedCard`: the background artwork and the tap target (tap expands, double-tap saves with a heart burst).
 2. `PreviewPool`: the live README or site, filling the slide (below).
-3. `SlideOverlay`: scrims, the channel (`@list title`), name, description, `#section` tags and host at the bottom left, and the right rail (channel avatar with follow badge, Save, Share, Open, GitHub). `Feed` draws overlays for the previous, current and next slide and moves them with the same scroll offset as the pool. Empty overlay areas pass touches through, so swiping still works.
+3. `SlideOverlay`: scrims, the name and description at the bottom left, and the right rail (channel avatar with follow badge, which opens the list, then Save, Share, Open, GitHub). `Feed` draws overlays for the previous, current and next slide and moves them with the same scroll offset as the pool. Empty overlay areas pass touches through, so swiping still works.
 
 **Channels.** An item's channel is the awesome list it came from. Repos have no logo field, so `findReadmeLogo()` (`src/lib/github.ts`) takes the first non-badge image near the top of the list's README while parsing it, and stores it as `list.logo`. Lists without one get a tinted letter. Following a list stores it under `followed`; the Following tab (`src/app/(tabs)/following.tsx`) feeds from all followed lists, mixed and unseen first.
 
@@ -92,9 +92,13 @@ That artwork is the fallback. On top of it, `PreviewPool` (`src/components/previ
 - A fixed set of WebViews is layered over the feed and moved with the scroll offset (native-driver `Animated`), so each sits over a card's artwork. Cards never own a WebView; swiping re-targets the slots, so no native view is created or destroyed while scrolling.
 - **3 README slots** hold the previous, current and next card (slot = index % 3). Each loads one HTML shell once; READMEs are swapped in with injected JS, with no page load. The next card's README is painted while you look at the current one.
 - READMEs are fetched with `fetchReadme()`, kept in an in-memory LRU (`src/lib/readmeCache.ts`), and prefetched as text 3 cards past the next. They aren't persisted, because AsyncStorage is small on Android.
-- `src/lib/readmeHtml.ts` renders markdown with `marked` (previews only render the first 20 KB), strips scripts, frames and `on*` handlers, and rewrites relative URLs (images → `raw.githubusercontent.com`, links → `github.com/.../blob/HEAD/`). The shell's CSP only allows its own nonce'd script.
+- `src/lib/readmeHtml.ts` renders markdown with `marked` (previews only render the first 20 KB), rewrites relative URLs (images → `raw.githubusercontent.com`, links → `github.com/.../blob/HEAD/`) and drops obvious active content. That regex pass is tidying, not the security boundary:
+  - **Sanitizing** is done by [DOMPurify](https://github.com/cure53/DOMPurify) in a real DOM. On iOS/Android, React Native has no DOM, so the WebView shell embeds DOMPurify (`src/lib/generated/purify.ts`, regenerated with `npm run gen:purify`) and sanitizes inside the page before `innerHTML`; it shows nothing if DOMPurify failed to load. On web, `sanitize.web.ts` runs it in the app's page. Settings are in `src/lib/purifyConfig.ts`: no forms, frames, plugins or styles, only http(s)/mailto/# links.
+  - **CSP**: only the shell's own nonce'd scripts, no plugins, no form submission, no `<base href>`.
+  - **Navigation**: README WebViews only allow their own `about:blank` document and in-page anchors (`src/lib/readmeNavigation.ts`); link taps go through the bridge to `openLink`.
 - **1 site slot** loads a non-GitHub link only after the card has been current for 350 ms, and drops it to `about:blank` as soon as you leave. Sites are never preloaded.
 - The layer ignores touches, so swipes, taps and double-taps still reach the cards. A slot fades in only after it reports that it has painted.
+- **Loading veil** (`src/components/preview/LoadingVeil.tsx`, shaders in `src/components/preview/veils/`): while a slide's preview hasn't painted, a Skia shader plays over it in one of eight two-colour palettes, picked per item by `auroraFor`. Two styles, switched with the Effect pill on the Saved tab (`veil` in the store): **Scanlines** (default; CRT lines, rolling bands, a sweep, the odd glitching row; dissolves row by row) and **Aurora** (domain-warped noise with film grain; burns away along a noise field). When the pool reports the preview as shown (`onShown`), or that there is none (`onFailed`, or 12 s pass), the veil dissolves, then unmounts. Slides that were ready before you reached them never show it. Not on web (Skia there needs a CanvasKit download).
 - On web, README slots are sandboxed `<iframe srcdoc>` (no scripts); other links keep the placeholder, since sites refuse framing.
 - READMEs in other formats (`README.rst`, etc.) aren't fetched, so those cards keep the image.
 

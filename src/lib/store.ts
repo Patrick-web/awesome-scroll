@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
+import { VEIL_STYLES, type VeilStyle } from '@/constants/veil';
+
 import { getJSON, setJSON } from './storage';
 import type { AwesomeList, FeedItem } from './types';
 
@@ -15,13 +17,15 @@ type State = {
   pasted: AwesomeList[];
   /** Followed lists ("channels"), newest first. Their entries make up the Following feed. */
   followed: AwesomeList[];
+  /** Which loading animation slides show. */
+  veil: VeilStyle;
 };
 
 /** Cap the seen history so storage stays small. Oldest ids are dropped first. */
 const MAX_SEEN = 10_000;
 const MAX_PASTED = 10;
 
-let state: State = { ready: false, saved: [], seen: new Set(), pasted: [], followed: [] };
+let state: State = { ready: false, saved: [], seen: new Set(), pasted: [], followed: [], veil: 'scanlines' };
 const listeners = new Set<() => void>();
 let seenOrder: string[] = [];
 let persistSeenTimer: ReturnType<typeof setTimeout> | undefined;
@@ -41,14 +45,22 @@ let hydrating: Promise<void> | undefined;
 /** Load saved items and seen history from storage. Safe to call repeatedly. */
 export function hydrate(): Promise<void> {
   hydrating ??= (async () => {
-    const [saved, seen, pasted, followed] = await Promise.all([
+    const [saved, seen, pasted, followed, veil] = await Promise.all([
       getJSON<FeedItem[]>('saved'),
       getJSON<string[]>('seen'),
       getJSON<AwesomeList[]>('pasted'),
       getJSON<AwesomeList[]>('followed'),
+      getJSON<VeilStyle>('veil'),
     ]);
     seenOrder = seen ?? [];
-    emit({ ready: true, saved: saved ?? [], seen: new Set(seenOrder), pasted: pasted ?? [], followed: followed ?? [] });
+    emit({
+      ready: true,
+      saved: saved ?? [],
+      seen: new Set(seenOrder),
+      pasted: pasted ?? [],
+      followed: followed ?? [],
+      veil: veil && VEIL_STYLES.includes(veil) ? veil : 'scanlines',
+    });
   })();
   return hydrating;
 }
@@ -123,6 +135,11 @@ export function toggleFollow(list: AwesomeList): boolean {
   emit({ followed });
   void setJSON('followed', followed);
   return nowFollowed;
+}
+
+export function setVeil(veil: VeilStyle) {
+  emit({ veil });
+  void setJSON('veil', veil);
 }
 
 export function useStore(): State {

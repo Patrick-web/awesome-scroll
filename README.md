@@ -11,13 +11,14 @@ Built with [Expo](https://expo.dev) (SDK 58), [Expo Router](https://docs.expo.de
 ## Features
 
 - **Surprise feed**: endless. Each batch takes a few random unseen items from a few random lists.
-- **Topics**: all ~670 awesome lists from the master index, with search, a category picker and a 🎲 random pick. Opening one gives a shuffled feed of that list, unseen items first.
-- **Paste a link**: open any GitHub repo as a feed, including awesome lists that aren't in the index. Paste a URL or `owner/repo` into the Topics search, tap **📋 Paste link**, or share a GitHub link to the app from another app's share sheet (share sheet needs a development or release build, not Expo Go). Recently pasted lists are shown at the top of Topics.
-- **Social-style slides**: the live preview fills the whole slide. The name, description, section tags and the list it came from (its **channel**, shown as `@list`) sit on top at the bottom left. A rail on the right has the channel's avatar with a follow badge, Save, Share, Open and GitHub.
+- **Topics**: all ~670 awesome lists from the master index, grouped under sticky category headers, with search, category chips, a random pick, and a follow button on every row. Lists you follow or pasted sit in a strip on top. Opening one gives a shuffled feed of that list, unseen items first.
+- **Paste a link**: open any GitHub repo as a feed, including awesome lists that aren't in the index. Paste a URL or `owner/repo` into the Topics search, tap the paste button in the search field, or share a GitHub link to the app from another app's share sheet (share sheet needs a development or release build, not Expo Go). Recently pasted lists are shown at the top of Topics.
+- **Social-style slides**: the live preview fills the whole slide. The name and description sit on top at the bottom left. A rail on the right has the avatar of the list it came from (its **channel**; tap to open it) with a follow badge, then Save, Share, Open and GitHub.
 - **Following tab**: follow a list from the rail or the topic screen header. The Following tab mixes entries from every list you follow, unseen first. Tap a chip to open that list, long-press it to unfollow.
+- **Loading animation**: while a slide's page loads, a shader animation plays (CRT scanlines by default, or an aurora; switch on the Saved tab) in a colour palette that differs from slide to slide, and then dissolves into the page (iOS/Android).
 - **Live previews**: each slide shows the repo's README (rendered in-app, dark theme), or for other links the live website once you stop on the card. The next card's README is already drawn before you swipe. Tap to read the full README; GitHub's preview image shows until the live preview is ready.
 - **In-app browser** (iOS/Android): opens links without leaving the app. Close, title and host at the top, a load progress bar, and a toolbar at the bottom with back, forward, reload, share and **Open in browser** (system default). On web, links open in a new tab.
-- **Saved tab**: double-tap a card or press Save.
+- **Saved tab**: double-tap a card or press Save. Saved links show as link previews (the page's Open Graph image, site name and icon, cached for a week; GitHub repos use GitHub's social card).
 - **Seen tracking**: items you've already scrolled past are skipped (resettable).
 - **Offline**: parsed lists are cached for 24 hours, and the stale copy is used when there's no connection.
 - **No GitHub token or API**: READMEs come from `raw.githubusercontent.com`, which has no API rate limit.
@@ -80,11 +81,15 @@ src/
     Feed.tsx                 full-screen vertical pager
     FeedCard.tsx             slide background (tap expands, double-tap saves)
     SlideOverlay.tsx         text, channel and right rail drawn over a slide
-    RailButton.tsx           rail icon buttons (SF Symbols on iOS)
+    RailButton.tsx           icons (SF Symbols on iOS, Material Symbols elsewhere) and rail buttons
+    ChannelChip.tsx          a list's avatar and name (Topics and Following strips)
     SheetHeader.tsx          header and icon buttons for the reader and browser
     preview/PreviewPool.tsx  reused WebViews layered over the cards
     preview/ReadmeSlot.tsx   README preview slot (iframe on web)
     preview/SiteSlot.tsx     live-site slot (none on web)
+    preview/LoadingVeil.tsx  Skia loading animation over a slide (none on web)
+    preview/veils/           its shaders: scanlines, aurora
+    LinkPreviewCard.tsx      a saved link drawn as a link preview
     ReadmeView.tsx           full README WebView (iframe on web)
     ShareIntentHandler.tsx   opens links shared from other apps
     InAppBrowser.tsx         WebView browser (iOS/Android)
@@ -92,6 +97,7 @@ src/
   hooks/
     useIndex.ts              master list index
     useFeed.ts               topic and surprise feeds
+    useTabBarInset.ts        space to leave for the floating iOS tab bar
   lib/
     parse.ts                 tolerant awesome-list markdown parser
     catalog.ts               index → lists, README → feed items
@@ -101,9 +107,17 @@ src/
     store.ts                 saved, seen, followed and pasted state (useSyncExternalStore)
     storage.ts               AsyncStorage helpers and the cache
     links.ts                 open, expand, share, haptics
+    linkPreview.ts           Open Graph previews for saved links (fetch, cache, hook)
+    linkMeta.ts              Open Graph / icon parsing
     readmeCache.ts           in-memory README cache and prefetch
-    readmeHtml.ts            README markdown → sanitized HTML document
-  constants/theme.ts         colors
+    readmeHtml.ts            README markdown → HTML document (CSP, bridge, DOMPurify)
+    sanitize(.web).ts        README sanitizing on web (DOMPurify); native sanitizes in the WebView
+    purifyConfig.ts          DOMPurify settings shared by both
+    readmeNavigation.ts      README WebViews may only show their own document
+    generated/purify.ts      DOMPurify source for the WebView shell (npm run gen:purify)
+  constants/theme.ts         colors, slide tints and loading-animation palettes
+  constants/veil.ts          loading-animation styles (scanlines default)
+  constants/icons.ts         every icon (SF Symbol + Material Symbol names), no emoji
 scripts/check-parser.ts      parser smoke test against live READMEs
 .github/workflows/           CI and Android APK builds
 docs/how-it-works.md         data flow, parser rules, feeds, storage
@@ -111,7 +125,7 @@ docs/how-it-works.md         data flow, parser rules, feeds, storage
 
 ## UI approach
 
-Text, buttons, lists, the search field and the picker use **Expo UI's universal components** (`import { … } from '@expo/ui'`). They render SwiftUI on iOS, Jetpack Compose on Android, and React Native views on web. React Native is used where Expo UI has no equivalent: the paging `FlatList` behind the feed, `expo-image` for previews, and `react-native-webview`. Tabs use Expo Router's `NativeTabs`.
+Text and buttons in the README reader use **Expo UI's universal components** (`import { … } from '@expo/ui'`). They render SwiftUI on iOS, Jetpack Compose on Android, and React Native views on web. React Native is used where Expo UI has no equivalent or a custom look is needed: the paging `FlatList` behind the feed, the Topics and Saved screens (Topics is a [LegendList](https://legendapp.com/open-source/list/) `SectionList` with sticky headers; Saved is a list of link-preview cards), `expo-image` for previews, `expo-symbols` for icons, and `react-native-webview`. Tabs use Expo Router's `NativeTabs`.
 
 Button labels use Unicode glyphs (♥ ↗ ⟳) rather than `Icon`, because Expo UI's `Icon` renders nothing on web.
 

@@ -1,0 +1,52 @@
+import { Alert, Pressable, StyleSheet, Text } from 'react-native';
+
+import { colors } from '@/constants/theme';
+import { openRepoFeed } from '@/lib/links';
+import { forgetPasted, toggleFollow } from '@/lib/store';
+import type { AwesomeList } from '@/lib/types';
+
+import { ChannelAvatar } from './SlideOverlay';
+
+type Props = {
+  list: AwesomeList;
+  /** What long-press offers: unfollowing, or removing a pasted list from recents. */
+  kind: 'followed' | 'pasted';
+  /** Drop shadow on the label, for chips drawn over a feed. */
+  overMedia?: boolean;
+};
+
+/** A list's avatar with its short name. Tap opens its feed. */
+export function ChannelChip({ list, kind, overMedia }: Props) {
+  const onLongPress = () =>
+    kind === 'followed'
+      ? Alert.alert(`Unfollow ${list.title}?`, undefined, [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Unfollow', style: 'destructive', onPress: () => toggleFollow(list) },
+        ])
+      : Alert.alert(`Remove ${list.title} from recents?`, undefined, [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Remove', style: 'destructive', onPress: () => forgetPasted(list.key) },
+        ]);
+  return (
+    <Pressable
+      onPress={() => openRepoFeed(list)}
+      onLongPress={onLongPress}
+      style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+      accessibilityRole="button"
+      accessibilityLabel={list.title}
+      accessibilityHint={kind === 'followed' ? 'Long-press to unfollow' : 'Long-press to remove from recents'}
+    >
+      <ChannelAvatar channel={list} size={52} ringColor={overMedia ? colors.text : colors.border} />
+      <Text style={[styles.label, overMedia && styles.shadow]} numberOfLines={1}>
+        {list.title.replace(/^awesome[\s-]*/i, '') || list.title}
+      </Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  chip: { alignItems: 'center', width: 68, gap: 6 },
+  pressed: { opacity: 0.6 },
+  label: { fontSize: 12, fontWeight: '600', color: colors.text, maxWidth: 68 },
+  shadow: { textShadowColor: '#000000CC', textShadowRadius: 4, fontWeight: '700' },
+});

@@ -1,14 +1,16 @@
 import { Image } from 'expo-image';
+import { SymbolView } from 'expo-symbols';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import type { SFSymbol } from 'sf-symbols-typescript';
 
+import type { IconName } from '@/constants/icons';
 import { colors } from '@/constants/theme';
 
-/** SF Symbol on iOS; a text glyph on Android and web, which have no SF Symbols. */
-export type RailIconName = { sf: SFSymbol; glyph: string };
-
+/**
+ * An icon: SF Symbol on iOS (through expo-image, which can bounce it), Material
+ * Symbol on Android and web (expo-symbols).
+ */
 export function RailIcon({ name, size = 30, color = colors.text, bounce }: {
-  name: RailIconName;
+  name: IconName;
   size?: number;
   color?: string;
   /** Bounce when this value changes (e.g. saved state), iOS only. */
@@ -18,7 +20,7 @@ export function RailIcon({ name, size = 30, color = colors.text, bounce }: {
     return (
       <Image
         key={String(bounce)}
-        source={`sf:${name.sf}`}
+        source={`sf:${name.ios}`}
         tintColor={color}
         style={{ width: size, height: size }}
         contentFit="contain"
@@ -26,11 +28,11 @@ export function RailIcon({ name, size = 30, color = colors.text, bounce }: {
       />
     );
   }
-  return <Text style={[styles.glyph, { fontSize: size * 0.9, lineHeight: size, color }]}>{name.glyph}</Text>;
+  return <SymbolView name={{ ios: name.ios, android: name.material, web: name.material }} tintColor={color} size={size} />;
 }
 
 type Props = {
-  icon: RailIconName;
+  icon: IconName;
   label: string;
   onPress: () => void;
   color?: string;
@@ -62,7 +64,6 @@ const styles = StyleSheet.create({
   button: { alignItems: 'center', gap: 3, minWidth: 52 },
   pressed: { opacity: 0.6, transform: [{ scale: 0.92 }] },
   shadow: { shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 6, shadowOffset: { width: 0, height: 1 } },
-  glyph: { textAlign: 'center', fontWeight: '700', textShadowColor: '#000000AA', textShadowRadius: 6 },
   label: {
     fontSize: 12,
     fontWeight: '700',

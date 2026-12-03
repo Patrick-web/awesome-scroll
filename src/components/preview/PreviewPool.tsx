@@ -56,6 +56,10 @@ type Props = {
   active: boolean;
   /** README text starts below this (status bar and header sit over the slide's top). */
   contentInsetTop: number;
+  /** A slot started (true) or stopped (false) showing an item's live preview. */
+  onShown: (id: string, shown: boolean) => void;
+  /** An item has no live preview (its README couldn't be loaded). */
+  onFailed: (id: string) => void;
 };
 
 /**
@@ -70,7 +74,17 @@ type Props = {
  * The layer ignores touches; taps and swipes reach the cards and the list.
  * The card's own image stays underneath until a slot reports it has painted.
  */
-export function PreviewPool({ items, current, pageHeight, rects, scrollY, active, contentInsetTop }: Props) {
+export function PreviewPool({
+  items,
+  current,
+  pageHeight,
+  rects,
+  scrollY,
+  active,
+  contentInsetTop,
+  onShown,
+  onFailed,
+}: Props) {
   const slotIndex: (number | null)[] = Array.from({ length: README_SLOTS }, () => null);
   for (let i = Math.max(0, current - 1); i <= Math.min(items.length - 1, current + 1); i++) slotIndex[i % README_SLOTS] = i;
 
@@ -101,6 +115,8 @@ export function PreviewPool({ items, current, pageHeight, rects, scrollY, active
           rect={index == null ? undefined : rects[items[index].id]}
           scrollY={scrollY}
           padTop={contentInsetTop}
+          onShown={onShown}
+          onFailed={onFailed}
         />
       ))}
       <SiteFrame
@@ -109,6 +125,8 @@ export function PreviewPool({ items, current, pageHeight, rects, scrollY, active
         pageHeight={pageHeight}
         rect={siteIndex == null ? undefined : rects[items[siteIndex].id]}
         scrollY={scrollY}
+        onShown={onShown}
+        onFailed={onFailed}
       />
     </View>
   );
@@ -122,10 +140,12 @@ type FrameProps = {
   rect: ArtworkRect | undefined;
   scrollY: Animated.Value;
   padTop?: number;
+  onShown: (id: string, shown: boolean) => void;
+  onFailed: (id: string) => void;
 };
 
 /** Positions a slot over card `index` and fades it in once its content has painted. */
-function useFrame({ item, index, pageHeight, rect, scrollY }: FrameProps) {
+function useFrame({ item, index, pageHeight, rect, scrollY, onShown }: FrameProps) {
   const [opacity] = useState(() => new Animated.Value(0));
   const [readyId, setReadyId] = useState<string | null>(null);
   const shown = item != null && rect != null && readyId === item.id;
@@ -133,6 +153,13 @@ function useFrame({ item, index, pageHeight, rect, scrollY }: FrameProps) {
   useEffect(() => {
     Animated.timing(opacity, { toValue: shown ? 1 : 0, duration: shown ? 160 : 0, useNativeDriver: NATIVE_DRIVER }).start();
   }, [shown, opacity]);
+
+  const shownId = shown ? item.id : null;
+  useEffect(() => {
+    if (!shownId) return;
+    onShown(shownId, true);
+    return () => onShown(shownId, false);
+  }, [shownId, onShown]);
 
   const r = rect ?? HIDDEN;
   const top = (index ?? -10) * pageHeight + r.y;
@@ -156,7 +183,7 @@ function ReadmeFrame(props: FrameProps) {
     let live = true;
     previewHtml(item).then(
       (html) => live && setContent({ id, html }),
-      () => {},
+      () => live && props.onFailed(id),
     );
     return () => {
       live = false;

@@ -6,20 +6,22 @@ import {
   Animated,
   Platform,
   StyleSheet,
-  Text as RNText,
   View,
   type LayoutChangeEvent,
   type ListViewToken,
 } from 'react-native';
 
-import { colors } from '@/constants/theme';
+import { ICON } from '@/constants/icons';
+import { auroraFor, colors } from '@/constants/theme';
 import { PREFETCH_THRESHOLD } from '@/hooks/useFeed';
 import { channelOf, useIndex } from '@/hooks/useIndex';
 import { markSeen, useStore } from '@/lib/store';
 import type { FeedItem } from '@/lib/types';
 
 import { FeedCard } from './FeedCard';
+import { LoadingVeil } from './preview/LoadingVeil';
 import { PreviewPool, type ArtworkRect } from './preview/PreviewPool';
+import { RailIcon } from './RailButton';
 import { SlideOverlay } from './SlideOverlay';
 
 type Props = {
@@ -70,6 +72,19 @@ export function Feed({
   const [current, setCurrent] = useState(0);
   const [rects, setRects] = useState<Record<string, ArtworkRect>>({});
   const [burstKey, setBurstKey] = useState(0);
+  // Items whose live preview is on screen, or that have none: their loading veil dissolves.
+  const [shownIds, setShownIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [failedIds, setFailedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const onShown = useCallback((id: string, shown: boolean) => {
+    setShownIds((prev) => {
+      if (prev.has(id) === shown) return prev;
+      const next = new Set(prev);
+      if (shown) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+  const onFailed = useCallback((id: string) => setFailedIds((prev) => (prev.has(id) ? prev : new Set(prev).add(id))), []);
   const burstTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // Drives the preview layer's position on the native thread.
@@ -187,6 +202,8 @@ export function Feed({
           scrollY={scrollY}
           active={focused}
           contentInsetTop={insetTop}
+          onShown={onShown}
+          onFailed={onFailed}
         />
       )}
 
@@ -196,6 +213,11 @@ export function Feed({
           const channel = channelOf(item.list, lists);
           return (
             <OverlayFrame key={item.id} top={index * height} height={height} scrollY={scrollY}>
+              <LoadingVeil
+                palette={auroraFor(item.id)}
+                revealed={shownIds.has(item.id) || failedIds.has(item.id)}
+                active={index === current && focused}
+              />
               <SlideOverlay
                 item={item}
                 channel={channel}
@@ -216,7 +238,9 @@ export function Feed({
           pointerEvents="none"
           style={[styles.burst, { left: burstRect.x, top: burstRect.y, width: burstRect.width, height: burstRect.height }]}
         >
-          <RNText style={styles.burstHeart}>♥</RNText>
+          <View style={styles.burstHeart}>
+            <RailIcon name={ICON.saved} size={120} color={colors.accent} />
+          </View>
         </View>
       )}
 
@@ -267,10 +291,5 @@ const styles = StyleSheet.create({
   fill: { ...StyleSheet.absoluteFill },
   center: { alignItems: 'center', justifyContent: 'center' },
   burst: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
-  burstHeart: {
-    fontSize: 120,
-    color: colors.accent,
-    textShadowColor: '#000000AA',
-    textShadowRadius: 16,
-  },
+  burstHeart: { shadowColor: '#000', shadowOpacity: 0.6, shadowRadius: 16, shadowOffset: { width: 0, height: 2 } },
 });

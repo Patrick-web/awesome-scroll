@@ -2,7 +2,10 @@ import { Marked } from 'marked';
 
 import { colors } from '@/constants/theme';
 
+import { PURIFY_SOURCE } from './generated/purify';
 import { resolveRepoUrl } from './github';
+import { PURIFY_CONFIG, PURIFY_URI_PATTERN } from './purifyConfig';
+import { sanitizeReadme } from './sanitize';
 import type { RepoRef } from './types';
 
 /** A card only shows the top of a README, so the preview renders just this much markdown. */
@@ -22,8 +25,10 @@ function truncate(md: string, max: number): string {
 const escapeAttr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
 /**
- * Strip active content and fix up URLs. The document's CSP also blocks inline
- * handlers and foreign scripts; this keeps the markup itself tidy.
+ * Strip obvious active content and fix up relative URLs. This is tidying, not
+ * the security boundary: DOMPurify sanitizes the HTML in a real DOM before it
+ * is shown (inside the WebView on native, in `sanitizeReadme` on web), and the
+ * document's CSP blocks scripts, forms and plugins.
  */
 function clean(html: string, ref: RepoRef): string {
   return html
@@ -59,7 +64,7 @@ function clean(html: string, ref: RepoRef): string {
 export function readmeToHtml(markdown: string, ref: RepoRef, opts: { maxChars?: number } = {}): string {
   const md = opts.maxChars ? truncate(markdown, opts.maxChars) : markdown;
   const html = marked.parse(md, { async: false });
-  return clean(html, ref);
+  return sanitizeReadme(clean(html, ref));
 }
 
 /**
@@ -136,9 +141,12 @@ const BRIDGE = `
 (function () {
   var post = function (m) { window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(m)); };
   var el = document.getElementById('content');
+  var cfg = __PURIFY_CONFIG__;
+  cfg.ALLOWED_URI_REGEXP = new RegExp(__PURIFY_URI__, 'i');
   window.__setContent = function (html, token) {
     el.classList.remove('on');
-    el.innerHTML = html;
+    // Sanitized in this page's DOM. Fail closed if DOMPurify didn't load.
+    el.innerHTML = window.DOMPurify ? window.DOMPurify.sanitize(html, cfg) : '';
     window.scrollTo(0, 0);
     requestAnimationFrame(function () { requestAnimationFrame(function () {
       el.classList.add('on');
@@ -167,6 +175,9 @@ export function readmeDocument({ preview, body = '', bridge, linksInNewTab, padT
     "style-src 'unsafe-inline'",
     'media-src https:',
     `script-src ${bridge ? `'nonce-${nonce}'` : "'none'"}`,
+    "object-src 'none'",
+    "form-action 'none'",
+    "base-uri 'none'",
   ].join('; ');
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
@@ -174,7 +185,14 @@ export function readmeDocument({ preview, body = '', bridge, linksInNewTab, padT
 ${linksInNewTab ? '<base target="_blank">' : ''}
 <style>${CSS}</style></head>
 <body class="${preview ? 'preview' : ''}"${padTop ? ` style="padding-top:${Math.round(padTop)}px"` : ''}><div id="content"${!bridge ? ' class="on"' : ''}>${bridge ? '' : body}</div>
-${bridge ? `<script nonce="${nonce}">var __INITIAL__ = ${body ? scriptJson(body) : 'null'};${BRIDGE}</script>` : ''}
+${
+  bridge
+    ? `<script nonce="${nonce}">${PURIFY_SOURCE}</script>
+<script nonce="${nonce}">var __INITIAL__ = ${body ? scriptJson(body) : 'null'};
+var __PURIFY_CONFIG__ = ${scriptJson(PURIFY_CONFIG)};
+var __PURIFY_URI__ = ${scriptJson(PURIFY_URI_PATTERN)};${BRIDGE}</script>`
+    : ''
+}
 </body></html>`;
 }
 

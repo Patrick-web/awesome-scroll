@@ -1,23 +1,14 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { ICON, type IconName } from '@/constants/icons';
 import { colors } from '@/constants/theme';
 
-import { RailIcon, type RailIconName } from './RailButton';
+import { RailIcon } from './RailButton';
 
-export const ICON = {
-  close: { sf: 'xmark', glyph: '✕' },
-  back: { sf: 'chevron.left', glyph: '‹' },
-  forward: { sf: 'chevron.right', glyph: '›' },
-  reload: { sf: 'arrow.clockwise', glyph: '⟳' },
-  share: { sf: 'square.and.arrow.up', glyph: '⇪' },
-  browser: { sf: 'safari', glyph: '↗' },
-  github: { sf: 'chevron.left.forwardslash.chevron.right', glyph: '</>' },
-  save: { sf: 'heart', glyph: '♡' },
-  saved: { sf: 'heart.fill', glyph: '♥' },
-} satisfies Record<string, RailIconName>;
+export { ICON };
 
 type IconButtonProps = {
-  icon: RailIconName;
+  icon: IconName;
   label: string;
   onPress: () => void;
   disabled?: boolean;

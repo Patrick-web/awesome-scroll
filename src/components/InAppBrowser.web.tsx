@@ -17,7 +17,7 @@ export function InAppBrowser({ url, title, onClose }: Props) {
       <Host matchContents colorScheme="dark" seedColor={colors.accent}>
         <Column spacing={12} alignment="center">
           <Text textStyle={{ fontSize: 18, fontWeight: '700', color: colors.text }}>{title || url}</Text>
-          <Button label="↗ Open in new tab" onPress={() => window.open(url, '_blank', 'noopener,noreferrer')} />
+          <Button label="Open in new tab" onPress={() => window.open(url, '_blank', 'noopener,noreferrer')} />
           <Button label="Close" variant="text" onPress={onClose} />
         </Column>
       </Host>

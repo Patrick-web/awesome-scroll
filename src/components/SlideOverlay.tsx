@@ -3,23 +3,14 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { ICON as ICONS } from '@/constants/icons';
 import { colors, tintFor } from '@/constants/theme';
 import { repoUrl } from '@/lib/github';
-import { displayHost, expand, openLink, openRepoFeed, shareItem, tapFeedback } from '@/lib/links';
+import { expand, openLink, openRepoFeed, shareItem, tapFeedback } from '@/lib/links';
 import { toggleFollow, toggleSaved } from '@/lib/store';
 import type { AwesomeList, FeedItem } from '@/lib/types';
 
-import { RailButton, RailIcon, type RailIconName } from './RailButton';
-
-const ICONS = {
-  saved: { sf: 'heart.fill', glyph: '♥' },
-  save: { sf: 'heart', glyph: '♡' },
-  share: { sf: 'square.and.arrow.up', glyph: '⇪' },
-  expand: { sf: 'arrow.up.left.and.arrow.down.right', glyph: '⤢' },
-  github: { sf: 'chevron.left.forwardslash.chevron.right', glyph: '</>' },
-  follow: { sf: 'plus', glyph: '+' },
-  following: { sf: 'checkmark', glyph: '✓' },
-} satisfies Record<string, RailIconName>;
+import { RailButton, RailIcon } from './RailButton';
 
 type Props = {
   item: FeedItem;
@@ -36,9 +27,10 @@ type Props = {
 
 /**
  * Everything drawn on top of a slide's live preview: readability gradients,
- * the channel, name, description and section tags (bottom left), and the
- * button rail (right). Empty areas let touches through to the slide and the
- * pager underneath, so swiping and tap/double-tap still work.
+ * the name and description (bottom left), and the button rail (right), whose
+ * avatar opens the item's channel (its list). Empty areas let touches through
+ * to the slide and the pager underneath, so swiping and tap/double-tap still
+ * work.
  */
 export const SlideOverlay = memo(function SlideOverlay({
   item,
@@ -77,13 +69,8 @@ export const SlideOverlay = memo(function SlideOverlay({
         pointerEvents="none"
       />
 
-      <View style={[styles.info, { bottom: insetBottom + 16 }]} pointerEvents="box-none">
-        <Pressable onPress={openChannel} hitSlop={6} style={styles.channelRow} accessibilityRole="link">
-          <Text style={styles.channel} numberOfLines={1}>
-            @{channel.title}
-          </Text>
-        </Pressable>
-        <View pointerEvents="none" style={styles.textBlock}>
+      <View style={[styles.info, { bottom: insetBottom + 16 }]} pointerEvents="none">
+        <View style={styles.textBlock}>
           <Text style={styles.name} numberOfLines={2}>
             {item.name}
           </Text>
@@ -92,14 +79,6 @@ export const SlideOverlay = memo(function SlideOverlay({
               {item.description}
             </Text>
           ) : null}
-          {item.path.length ? (
-            <Text style={styles.tags} numberOfLines={1}>
-              {item.path.map((p) => `#${p.replace(/\s+/g, '')}`).join('  ')}
-            </Text>
-          ) : null}
-          <Text style={styles.host} numberOfLines={1}>
-            {displayHost(item.url)}
-          </Text>
         </View>
       </View>
 
@@ -141,11 +120,20 @@ export const SlideOverlay = memo(function SlideOverlay({
 });
 
 /** The list's logo in a circle, or its first letter on a tint picked from its key. */
-export function ChannelAvatar({ channel, size = 48 }: { channel: Pick<AwesomeList, 'key' | 'title' | 'logo'>; size?: number }) {
+export function ChannelAvatar({
+  channel,
+  size = 48,
+  ringColor = colors.text,
+}: {
+  channel: Pick<AwesomeList, 'key' | 'title' | 'logo'>;
+  size?: number;
+  /** Ring around the avatar: white over media, subtle in lists. */
+  ringColor?: string;
+}) {
   const shape = { width: size, height: size, borderRadius: size / 2 };
   const letter = channel.title.replace(/^awesome[\s-]*/i, '').slice(0, 1).toUpperCase() || 'A';
   return (
-    <View style={[styles.avatar, shape, { backgroundColor: tintFor(channel.key) }]}>
+    <View style={[styles.avatar, shape, { backgroundColor: tintFor(channel.key), borderColor: ringColor }]}>
       <Text style={[styles.avatarLetter, { fontSize: size * 0.45 }]}>{letter}</Text>
       {channel.logo ? (
         <Image
@@ -168,13 +156,9 @@ const styles = StyleSheet.create({
   topScrim: { position: 'absolute', top: 0, left: 0, right: 0 },
   bottomScrim: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '58%' },
   info: { position: 'absolute', left: 16, right: 84, gap: 6 },
-  channelRow: { alignSelf: 'flex-start' },
-  channel: { fontSize: 15, fontWeight: '800', color: colors.text, ...shadow },
   textBlock: { gap: 6 },
   name: { fontSize: 24, fontWeight: '800', color: colors.text, ...shadow },
   description: { fontSize: 15, lineHeight: 20, color: '#E8E8F0', ...shadow },
-  tags: { fontSize: 13, fontWeight: '700', color: colors.text, opacity: 0.9, ...shadow },
-  host: { fontSize: 12, color: colors.link, ...shadow },
   rail: { position: 'absolute', right: 8, width: 64, alignItems: 'center', gap: 18 },
   avatarWrap: { alignItems: 'center', marginBottom: 6 },
   avatar: {
@@ -182,7 +166,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
     borderWidth: 2,
-    borderColor: colors.text,
   },
   avatarLetter: { fontWeight: '900', color: '#FFFFFFE6' },
   followBadge: {
