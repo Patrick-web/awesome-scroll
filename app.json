@@ -40,7 +40,8 @@
             "text/*"
           ]
         }
-      ]
+      ],
+      "expo-font"
     ],
     "scheme": "awesomescroll",
     "backgroundColor": "#0B0B10",

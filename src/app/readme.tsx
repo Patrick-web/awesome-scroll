@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ReadmeView } from '@/components/ReadmeView';
 import { ICON, IconButton, SheetHeader } from '@/components/SheetHeader';
-import { colors } from '@/constants/theme';
+import { colors, fonts } from '@/constants/theme';
 import { repoUrl } from '@/lib/github';
 import { expandedItem, openLink, shareItem, tapFeedback } from '@/lib/links';
 import { getReadme } from '@/lib/readmeCache';
@@ -80,7 +80,9 @@ export default function ReadmeScreen() {
             {state.error ? (
               <Host matchContents colorScheme="dark" seedColor={colors.accent}>
                 <Column spacing={12} alignment="center">
-                  <Text textStyle={{ fontSize: 16, color: colors.text, textAlign: 'center' }}>{state.error}</Text>
+                  <Text textStyle={{ fontFamily: fonts.sans, fontSize: 16, color: colors.text, textAlign: 'center' }}>
+                    {state.error}
+                  </Text>
                   <Button label="Open on GitHub" onPress={() => openLink(url, item?.name)} />
                 </Column>
               </Host>

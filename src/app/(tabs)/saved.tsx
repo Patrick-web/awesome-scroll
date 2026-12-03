@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinkPreviewCard } from '@/components/LinkPreviewCard';
 import { RailIcon } from '@/components/RailButton';
 import { ICON } from '@/constants/icons';
-import { colors } from '@/constants/theme';
+import { colors, fonts } from '@/constants/theme';
 import { nextVeil, VEIL_LABELS } from '@/constants/veil';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
 import { clearCache } from '@/lib/storage';
@@ -99,8 +99,8 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16 },
   header: { paddingTop: 8, paddingBottom: 16, gap: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  title: { fontSize: 34, fontWeight: '800', color: colors.text },
-  count: { fontSize: 17, color: colors.textFaint },
+  title: { fontFamily: fonts.mono, fontSize: 34, fontWeight: '800', color: colors.text },
+  count: { fontFamily: fonts.mono, fontSize: 17, color: colors.textFaint },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pill: {
     minHeight: 36,
@@ -111,11 +111,11 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   pillActive: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
-  pillText: { fontSize: 14, fontWeight: '600', color: colors.text },
+  pillText: { fontFamily: fonts.mono, fontSize: 14, fontWeight: '600', color: colors.text },
   pillTextActive: { color: colors.text },
   pressed: { opacity: 0.6 },
-  notice: { fontSize: 13, color: colors.textMuted },
+  notice: { fontFamily: fonts.sans, fontSize: 13, color: colors.textMuted },
   gap: { height: 16 },
   empty: { alignItems: 'center', paddingTop: 96, gap: 12, paddingHorizontal: 32 },
-  emptyText: { fontSize: 16, color: colors.textMuted, textAlign: 'center' },
+  emptyText: { fontFamily: fonts.sans, fontSize: 16, color: colors.textMuted, textAlign: 'center' },
 });

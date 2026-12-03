@@ -1,10 +1,10 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type ColorValue } from 'react-native';
 
 import { ICON as ICONS } from '@/constants/icons';
-import { colors, tintFor } from '@/constants/theme';
+import { colors, fonts, tintFor } from '@/constants/theme';
 import { repoUrl } from '@/lib/github';
 import { expand, openLink, openRepoFeed, shareItem, tapFeedback } from '@/lib/links';
 import { toggleFollow, toggleSaved } from '@/lib/store';
@@ -94,7 +94,11 @@ export const SlideOverlay = memo(function SlideOverlay({
             accessibilityRole="button"
             accessibilityLabel={followed ? `Unfollow ${channel.title}` : `Follow ${channel.title}`}
           >
-            <RailIcon name={followed ? ICONS.following : ICONS.follow} size={14} color={followed ? colors.accent : '#fff'} />
+            <RailIcon
+              name={followed ? ICONS.following : ICONS.follow}
+              size={14}
+              color={followed ? colors.accent : colors.onAccent}
+            />
           </Pressable>
         </View>
         <RailButton
@@ -128,10 +132,14 @@ export function ChannelAvatar({
   channel: Pick<AwesomeList, 'key' | 'title' | 'logo'>;
   size?: number;
   /** Ring around the avatar: white over media, subtle in lists. */
-  ringColor?: string;
+  ringColor?: ColorValue;
 }) {
   const shape = { width: size, height: size, borderRadius: size / 2 };
-  const letter = channel.title.replace(/^awesome[\s-]*/i, '').slice(0, 1).toUpperCase() || 'A';
+  const letter =
+    channel.title
+      .replace(/^awesome[\s-]*/i, '')
+      .slice(0, 1)
+      .toUpperCase() || 'A';
   return (
     <View style={[styles.avatar, shape, { backgroundColor: tintFor(channel.key), borderColor: ringColor }]}>
       <Text style={[styles.avatarLetter, { fontSize: size * 0.45 }]}>{letter}</Text>
@@ -157,8 +165,8 @@ const styles = StyleSheet.create({
   bottomScrim: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '58%' },
   info: { position: 'absolute', left: 16, right: 84, gap: 6 },
   textBlock: { gap: 6 },
-  name: { fontSize: 24, fontWeight: '800', color: colors.text, ...shadow },
-  description: { fontSize: 15, lineHeight: 20, color: '#E8E8F0', ...shadow },
+  name: { fontFamily: fonts.mono, fontSize: 24, fontWeight: '800', color: colors.text, ...shadow },
+  description: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 20, color: '#E8E8F0', ...shadow },
   rail: { position: 'absolute', right: 8, width: 64, alignItems: 'center', gap: 18 },
   avatarWrap: { alignItems: 'center', marginBottom: 6 },
   avatar: {
@@ -167,7 +175,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 2,
   },
-  avatarLetter: { fontWeight: '900', color: '#FFFFFFE6' },
+  avatarLetter: { fontFamily: fonts.mono, fontWeight: '900', color: '#FFFFFFE6' },
   followBadge: {
     position: 'absolute',
     bottom: -9,

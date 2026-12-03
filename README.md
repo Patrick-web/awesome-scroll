@@ -15,6 +15,7 @@ Built with [Expo](https://expo.dev) (SDK 58), [Expo Router](https://docs.expo.de
 - **Paste a link**: open any GitHub repo as a feed, including awesome lists that aren't in the index. Paste a URL or `owner/repo` into the Topics search, tap the paste button in the search field, or share a GitHub link to the app from another app's share sheet (share sheet needs a development or release build, not Expo Go). Recently pasted lists are shown at the top of Topics.
 - **Social-style slides**: the live preview fills the whole slide. The name and description sit on top at the bottom left. A rail on the right has the avatar of the list it came from (its **channel**; tap to open it) with a follow badge, then Save, Share, Open and GitHub.
 - **Following tab**: follow a list from the rail or the topic screen header. The Following tab mixes entries from every list you follow, unseen first. Tap a chip to open that list, long-press it to unfollow.
+- **Look**: JetBrains Mono for titles, labels, chips and counts; Google Sans Flex for descriptions and body text. On Android 12+ the colours follow your wallpaper (Material You); elsewhere the app uses its own dark pink palette.
 - **Loading animation**: while a slide's page loads, a shader animation plays (CRT scanlines by default, or an aurora; switch on the Saved tab) in a colour palette that differs from slide to slide, and then dissolves into the page (iOS/Android).
 - **Live previews**: each slide shows the repo's README (rendered in-app, dark theme), or for other links the live website once you stop on the card. The next card's README is already drawn before you swipe. Tap to read the full README; GitHub's preview image shows until the live preview is ready.
 - **In-app browser** (iOS/Android): opens links without leaving the app. Close, title and host at the top, a load progress bar, and a toolbar at the bottom with back, forward, reload, share and **Open in browser** (system default). On web, links open in a new tab.
@@ -92,6 +93,7 @@ src/
     LinkPreviewCard.tsx      a saved link drawn as a link preview
     ReadmeView.tsx           full README WebView (iframe on web)
     ShareIntentHandler.tsx   opens links shared from other apps
+    DialogHost(.ios/.android).tsx  native dialogs (SwiftUI alert / Material 3 AlertDialog via Expo UI); open with showDialog()
     InAppBrowser.tsx         WebView browser (iOS/Android)
     InAppBrowser.web.tsx     web fallback (new tab)
   hooks/
@@ -104,6 +106,7 @@ src/
     github.ts                raw README fetch, repo URL / pasted-text parsing, preview images
     lists.ts                 cached loaders
     feed.ts                  shuffling and batch mixing
+    dialog.ts                showDialog() and the dialog state
     store.ts                 saved, seen, followed and pasted state (useSyncExternalStore)
     storage.ts               AsyncStorage helpers and the cache
     links.ts                 open, expand, share, haptics
@@ -115,7 +118,8 @@ src/
     purifyConfig.ts          DOMPurify settings shared by both
     readmeNavigation.ts      README WebViews may only show their own document
     generated/purify.ts      DOMPurify source for the WebView shell (npm run gen:purify)
-  constants/theme.ts         colors, slide tints and loading-animation palettes
+  constants/theme.ts         colors (Material You on Android 12+), fonts, slide tints, loading-animation palettes
+  constants/fontFaces.ts     font faces: JetBrains Mono (display) and Google Sans Flex (reading)
   constants/veil.ts          loading-animation styles (scanlines default)
   constants/icons.ts         every icon (SF Symbol + Material Symbol names), no emoji
 scripts/check-parser.ts      parser smoke test against live READMEs

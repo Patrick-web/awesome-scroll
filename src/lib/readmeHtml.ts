@@ -1,6 +1,6 @@
 import { Marked } from 'marked';
 
-import { colors } from '@/constants/theme';
+import { hexColors } from '@/constants/theme';
 
 import { PURIFY_SOURCE } from './generated/purify';
 import { resolveRepoUrl } from './github';
@@ -84,7 +84,7 @@ const scriptJson = (v: unknown) =>
 const CSS = `
 :root { color-scheme: dark; }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: ${colors.surface}; }
+html, body { margin: 0; background: ${hexColors.surface}; }
 body {
   color: #E6EDF3;
   font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;

@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { memo, useRef } from 'react';
 import { Pressable, StyleSheet, Text as RNText, View, type LayoutChangeEvent } from 'react-native';
 
-import { colors, tintFor } from '@/constants/theme';
+import { colors, fonts, tintFor } from '@/constants/theme';
 import { previewImageUrl } from '@/lib/github';
 import { displayHost, expand, tapFeedback } from '@/lib/links';
 import { toggleSaved } from '@/lib/store';
@@ -81,6 +81,6 @@ const styles = StyleSheet.create({
   fill: { ...StyleSheet.absoluteFill },
   // Centred in the top part of the slide, clear of the overlay text at the bottom.
   placeholder: { alignItems: 'center', justifyContent: 'center', padding: 24, paddingBottom: '45%', gap: 12 },
-  placeholderInitial: { fontSize: 120, fontWeight: '900', color: '#FFFFFFDD' },
-  placeholderHost: { fontSize: 18, color: '#FFFFFFAA' },
+  placeholderInitial: { fontFamily: fonts.mono, fontSize: 120, fontWeight: '800', color: '#FFFFFFDD' },
+  placeholderHost: { fontFamily: fonts.mono, fontSize: 18, color: '#FFFFFFAA' },
 });

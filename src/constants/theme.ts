@@ -1,5 +1,10 @@
-/** Dark, TikTok-like palette. */
-export const colors = {
+import { Platform, PlatformColor, type ColorValue } from 'react-native';
+
+/**
+ * The brand palette (dark, TikTok-like) as hex strings. Use `colors` for styling; use these only
+ * where a real string is needed: shaders, HTML/CSS, colour maths (Expo UI `seedColor`).
+ */
+export const hexColors = {
   background: '#0B0B10',
   surface: '#16161F',
   surfaceRaised: '#20202C',
@@ -8,9 +13,45 @@ export const colors = {
   textMuted: '#A0A0B4',
   textFaint: '#6B6B80',
   accent: '#FF3D71',
+  /** Text and icons drawn on an `accent` fill. */
+  onAccent: '#FFFFFF',
   accentSoft: '#FF3D7133',
   link: '#5AC8FA',
 } as const;
+
+type ColorToken = keyof typeof hexColors;
+
+/** Android 12+ exposes the wallpaper-based Material You palettes as system colours. */
+export const materialYou = Platform.OS === 'android' && typeof Platform.Version === 'number' && Platform.Version >= 31;
+
+const sys = (name: string) => PlatformColor(`@android:color/${name}`);
+
+/**
+ * App colours. On Android 12+ they follow the user's wallpaper (Material You, dark scheme tones);
+ * elsewhere they're the brand palette.
+ */
+export const colors: Record<ColorToken, ColorValue> = materialYou
+  ? {
+      background: sys('system_neutral1_900'), // tone 10
+      surface: sys('system_neutral1_800'), // tone 20
+      surfaceRaised: sys('system_neutral2_800'),
+      border: sys('system_neutral2_700'), // outline variant
+      text: sys('system_neutral1_100'), // on surface
+      textMuted: sys('system_neutral2_200'), // on surface variant
+      textFaint: sys('system_neutral2_400'), // outline
+      accent: sys('system_accent1_200'), // primary
+      onAccent: sys('system_accent1_800'), // on primary
+      accentSoft: sys('system_accent1_700'), // primary container
+      link: sys('system_accent3_200'), // tertiary
+    }
+  : hexColors;
+
+/**
+ * Font families, registered in the root layout. Mono (JetBrains Mono) for display text:
+ * titles, labels, chips, counts, hosts. Sans (Google Sans Flex) for reading text: descriptions
+ * and body copy. Both carry real weights 400 to 800, so use `fontWeight` as usual.
+ */
+export const fonts = { mono: 'Mono', sans: 'Sans' } as const;
 
 /** Card backgrounds for links without a GitHub preview image. Picked by hashing the URL. */
 export const cardTints = ['#2B1B4A', '#14324A', '#3A1F2B', '#1B3A2E', '#3A2E14', '#24243F'] as const;

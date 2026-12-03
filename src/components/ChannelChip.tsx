@@ -1,6 +1,7 @@
-import { Alert, Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { colors } from '@/constants/theme';
+import { colors, fonts } from '@/constants/theme';
+import { showDialog } from '@/lib/dialog';
 import { openRepoFeed } from '@/lib/links';
 import { forgetPasted, toggleFollow } from '@/lib/store';
 import type { AwesomeList } from '@/lib/types';
@@ -19,14 +20,19 @@ type Props = {
 export function ChannelChip({ list, kind, overMedia }: Props) {
   const onLongPress = () =>
     kind === 'followed'
-      ? Alert.alert(`Unfollow ${list.title}?`, undefined, [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Unfollow', style: 'destructive', onPress: () => toggleFollow(list) },
-        ])
-      : Alert.alert(`Remove ${list.title} from recents?`, undefined, [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Remove', style: 'destructive', onPress: () => forgetPasted(list.key) },
-        ]);
+      ? showDialog({
+          title: `Unfollow ${list.title}?`,
+          message: 'Its links leave your Following feed.',
+          confirmLabel: 'Unfollow',
+          destructive: true,
+          onConfirm: () => toggleFollow(list),
+        })
+      : showDialog({
+          title: `Remove ${list.title} from recents?`,
+          confirmLabel: 'Remove',
+          destructive: true,
+          onConfirm: () => forgetPasted(list.key),
+        });
   return (
     <Pressable
       onPress={() => openRepoFeed(list)}
@@ -47,6 +53,6 @@ export function ChannelChip({ list, kind, overMedia }: Props) {
 const styles = StyleSheet.create({
   chip: { alignItems: 'center', width: 68, gap: 6 },
   pressed: { opacity: 0.6 },
-  label: { fontSize: 12, fontWeight: '600', color: colors.text, maxWidth: 68 },
+  label: { fontFamily: fonts.mono, fontSize: 12, fontWeight: '600', color: colors.text, maxWidth: 68 },
   shadow: { textShadowColor: '#000000CC', textShadowRadius: 4, fontWeight: '700' },
 });

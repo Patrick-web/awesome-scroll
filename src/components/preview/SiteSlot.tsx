@@ -2,14 +2,14 @@ import { memo, useEffect, useRef } from 'react';
 import { StyleSheet } from 'react-native';
 import { WebView } from 'react-native-webview';
 
-import { colors } from '@/constants/theme';
+import { hexColors } from '@/constants/theme';
 
 /**
  * Empty page used to unload a site. Not `{ uri: 'about:blank' }`: on iOS,
  * react-native-webview passes non-http(s) URIs to WKWebView.loadFileURL, which
  * throws "about:blank is not a file URL" and crashes the app.
  */
-const BLANK = { html: `<html><body style="background:${colors.surface}"></body></html>` };
+const BLANK = { html: `<html><body style="background:${hexColors.surface}"></body></html>` };
 
 type Props = {
   /** Site to show, or null to unload (an empty page stops its scripts and media). */
@@ -52,5 +52,5 @@ export const SiteSlot = memo(function SiteSlot({ url, onReady }: Props) {
 });
 
 const styles = StyleSheet.create({
-  web: { flex: 1, backgroundColor: colors.surface },
+  web: { flex: 1, backgroundColor: hexColors.surface },
 });

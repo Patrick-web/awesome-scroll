@@ -2,8 +2,9 @@ import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { useRootNavigationState } from 'expo-router';
 import { useShareIntent } from 'expo-share-intent';
 import { useEffect } from 'react';
-import { Alert, Platform } from 'react-native';
+import { Platform } from 'react-native';
 
+import { showDialog } from '@/lib/dialog';
 import { parseRepoInput } from '@/lib/github';
 import { openRepoFeed } from '@/lib/links';
 
@@ -32,7 +33,11 @@ export function ShareIntentHandler() {
     resetShareIntent();
     const ref = parseRepoInput(shared);
     if (ref) openRepoFeed(ref);
-    else Alert.alert('Not a GitHub repo', 'Share a link to an awesome list on GitHub, like github.com/vinta/awesome-python.');
+    else
+      showDialog({
+        title: 'Not a GitHub repo',
+        message: 'Share a link to an awesome list on GitHub, like github.com/vinta/awesome-python.',
+      });
   }, [hasShareIntent, navReady, shareIntent, resetShareIntent]);
 
   return null;

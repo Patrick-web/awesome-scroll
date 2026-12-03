@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Feed } from '@/components/Feed';
-import { colors } from '@/constants/theme';
+import { colors, fonts } from '@/constants/theme';
 import { useFeed, type FeedSource } from '@/hooks/useFeed';
 import { PASTED_CATEGORY, useList } from '@/hooks/useIndex';
 import { rememberPasted, toggleFollow, useStore } from '@/lib/store';
@@ -50,7 +50,10 @@ export default function TopicScreen() {
         <Host matchContents={{ vertical: true }} style={styles.headerHost} colorScheme="dark" seedColor={colors.accent}>
           <Row spacing={8} alignment="center">
             <Button label="‹ Back" variant="text" onPress={back} />
-            <Text numberOfLines={1} textStyle={{ fontSize: 17, fontWeight: '700', color: colors.text }}>
+            <Text
+              numberOfLines={1}
+              textStyle={{ fontFamily: fonts.mono, fontSize: 17, fontWeight: '700', color: colors.text }}
+            >
               {list?.title ?? `${owner}/${repo}`}
             </Text>
             <Spacer />

@@ -1,17 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { memo, useDeferredValue, useMemo, useRef, useState } from 'react';
-import {
-  Alert,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  type SectionListData,
-} from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type SectionListData } from 'react-native';
 import { SectionList, type SectionListRef } from '@legendapp/list/section-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,9 +9,10 @@ import { ChannelChip } from '@/components/ChannelChip';
 import { RailIcon } from '@/components/RailButton';
 import { ChannelAvatar } from '@/components/SlideOverlay';
 import { ICON } from '@/constants/icons';
-import { colors } from '@/constants/theme';
+import { colors, fonts } from '@/constants/theme';
 import { useIndex } from '@/hooks/useIndex';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
+import { showDialog } from '@/lib/dialog';
 import { pickRandom } from '@/lib/feed';
 import { parseRepoInput } from '@/lib/github';
 import { openRepoFeed, tapFeedback } from '@/lib/links';
@@ -52,10 +43,10 @@ async function pasteLink() {
   const ref = parseRepoInput(text);
   if (ref) openRepoFeed(ref);
   else
-    Alert.alert(
-      'No GitHub repo link on the clipboard',
-      'Copy a link to an awesome list, like github.com/vinta/awesome-python.',
-    );
+    showDialog({
+      title: 'No GitHub repo link on the clipboard',
+      message: 'Copy a link to an awesome list, like github.com/vinta/awesome-python.',
+    });
 }
 
 type Section = { key: string; title: string; data: AwesomeList[] };
@@ -449,13 +440,8 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   titleText: { flex: 1 },
-  title: {
-    fontSize: 34,
-    fontWeight: '800',
-    color: colors.text,
-    letterSpacing: -0.5,
-  },
-  count: { fontSize: 14, color: colors.textFaint, marginTop: 2 },
+  title: { fontFamily: fonts.mono, fontSize: 34, fontWeight: '800', color: colors.text, letterSpacing: -0.5 },
+  count: { fontFamily: fonts.mono, fontSize: 14, color: colors.textFaint, marginTop: 2 },
   roundButton: {
     width: 44,
     height: 44,
@@ -475,13 +461,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: colors.surfaceRaised,
   },
-  searchInput: {
-    flex: 1,
-    height: '100%',
-    fontSize: 16,
-    color: colors.text,
-    padding: 0,
-  },
+  searchInput: { fontFamily: fonts.sans, flex: 1, height: '100%', fontSize: 16, color: colors.text, padding: 0 },
 
   // Don't let the list below squeeze the chip row (react-native-web shrinks it to nothing).
   chipsScroll: { flexGrow: 0, flexShrink: 0 },
@@ -497,9 +477,9 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  chipText: { fontSize: 14, fontWeight: '600', color: colors.text },
-  chipCount: { fontSize: 12, fontWeight: '600', color: colors.textFaint },
-  chipTextOn: { color: '#fff' },
+  chipText: { fontFamily: fonts.mono, fontSize: 14, fontWeight: '600', color: colors.text },
+  chipCount: { fontFamily: fonts.mono, fontSize: 12, fontWeight: '600', color: colors.textFaint },
+  chipTextOn: { color: colors.onAccent },
 
   yourLists: { paddingTop: 4, paddingBottom: 8 },
   inset: { paddingHorizontal: 16 },
@@ -514,13 +494,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   sectionLabel: {
+    fontFamily: fonts.mono,
     flex: 1,
     fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.8,
     color: colors.textMuted,
   },
-  sectionCount: { fontSize: 12, fontWeight: '600', color: colors.textFaint },
+  sectionCount: { fontFamily: fonts.mono, fontSize: 12, fontWeight: '600', color: colors.textFaint },
 
   row: {
     flexDirection: 'row',
@@ -537,8 +518,8 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   rowText: { flex: 1, minWidth: 0 },
-  rowTitle: { fontSize: 16, fontWeight: '600', color: colors.text },
-  rowSub: { fontSize: 14, color: colors.textMuted, marginTop: 2 },
+  rowTitle: { fontFamily: fonts.mono, fontSize: 16, fontWeight: '600', color: colors.text },
+  rowSub: { fontFamily: fonts.sans, fontSize: 14, color: colors.textMuted, marginTop: 2 },
   separator: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.border,
@@ -586,18 +567,8 @@ const styles = StyleSheet.create({
     paddingTop: 48,
     gap: 8,
   },
-  emptyTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: colors.text,
-    textAlign: 'center',
-  },
-  emptyBody: {
-    fontSize: 15,
-    color: colors.textMuted,
-    textAlign: 'center',
-    marginBottom: 12,
-  },
+  emptyTitle: { fontFamily: fonts.mono, fontSize: 17, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  emptyBody: { fontFamily: fonts.sans, fontSize: 15, color: colors.textMuted, textAlign: 'center', marginBottom: 12 },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -607,7 +578,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     backgroundColor: colors.surfaceRaised,
   },
-  pillText: { fontSize: 15, fontWeight: '600', color: colors.text },
+  pillText: { fontFamily: fonts.mono, fontSize: 15, fontWeight: '600', color: colors.text },
 
   skeleton: { paddingTop: 8 },
   skelBlock: { backgroundColor: colors.surface, borderRadius: 6 },

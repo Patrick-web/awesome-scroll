@@ -1,6 +1,6 @@
 import { memo, useMemo } from 'react';
 
-import { colors } from '@/constants/theme';
+import { hexColors } from '@/constants/theme';
 import { readmeDocument } from '@/lib/readmeHtml';
 
 type Props = { html: string | null; onReady: () => void; padTop: number };
@@ -20,7 +20,7 @@ export const ReadmeSlot = memo(function ReadmeSlot({ html, onReady, padTop }: Pr
       srcDoc={doc}
       sandbox=""
       onLoad={doc ? onReady : undefined}
-      style={{ border: 0, width: '100%', height: '100%', display: 'block', background: colors.surface }}
+      style={{ border: 0, width: '100%', height: '100%', display: 'block', background: hexColors.surface }}
     />
   );
 });

@@ -1,18 +1,23 @@
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, type ColorValue } from 'react-native';
 
 import type { IconName } from '@/constants/icons';
-import { colors } from '@/constants/theme';
+import { colors, fonts } from '@/constants/theme';
 
 /**
  * An icon: SF Symbol on iOS (through expo-image, which can bounce it), Material
  * Symbol on Android and web (expo-symbols).
  */
-export function RailIcon({ name, size = 30, color = colors.text, bounce }: {
+export function RailIcon({
+  name,
+  size = 30,
+  color = colors.text,
+  bounce,
+}: {
   name: IconName;
   size?: number;
-  color?: string;
+  color?: ColorValue;
   /** Bounce when this value changes (e.g. saved state), iOS only. */
   bounce?: unknown;
 }) {
@@ -21,21 +26,24 @@ export function RailIcon({ name, size = 30, color = colors.text, bounce }: {
       <Image
         key={String(bounce)}
         source={`sf:${name.ios}`}
-        tintColor={color}
+        // iOS colours are always hex strings (Material You is Android only).
+        tintColor={color as string}
         style={{ width: size, height: size }}
         contentFit="contain"
         sfEffect={bounce === undefined ? undefined : 'bounce'}
       />
     );
   }
-  return <SymbolView name={{ ios: name.ios, android: name.material, web: name.material }} tintColor={color} size={size} />;
+  return (
+    <SymbolView name={{ ios: name.ios, android: name.material, web: name.material }} tintColor={color} size={size} />
+  );
 }
 
 type Props = {
   icon: IconName;
   label: string;
   onPress: () => void;
-  color?: string;
+  color?: ColorValue;
   bounce?: unknown;
   accessibilityLabel?: string;
 };
@@ -65,6 +73,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.6, transform: [{ scale: 0.92 }] },
   shadow: { shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 6, shadowOffset: { width: 0, height: 1 } },
   label: {
+    fontFamily: fonts.mono,
     fontSize: 12,
     fontWeight: '700',
     color: colors.text,

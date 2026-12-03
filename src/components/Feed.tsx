@@ -1,18 +1,19 @@
-import { Button, Column, Host, Text } from '@expo/ui';
 import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Animated,
   Platform,
+  Pressable,
   StyleSheet,
+  Text,
   View,
   type LayoutChangeEvent,
   type ListViewToken,
 } from 'react-native';
 
 import { ICON } from '@/constants/icons';
-import { auroraFor, colors } from '@/constants/theme';
+import { auroraFor, colors, fonts } from '@/constants/theme';
 import { PREFETCH_THRESHOLD } from '@/hooks/useFeed';
 import { channelOf, useIndex } from '@/hooks/useIndex';
 import { markSeen, useStore } from '@/lib/store';
@@ -84,7 +85,10 @@ export function Feed({
       return next;
     });
   }, []);
-  const onFailed = useCallback((id: string) => setFailedIds((prev) => (prev.has(id) ? prev : new Set(prev).add(id))), []);
+  const onFailed = useCallback(
+    (id: string) => setFailedIds((prev) => (prev.has(id) ? prev : new Set(prev).add(id))),
+    [],
+  );
   const burstTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // Drives the preview layer's position on the native thread.
@@ -236,7 +240,10 @@ export function Feed({
         <View
           key={burstKey}
           pointerEvents="none"
-          style={[styles.burst, { left: burstRect.x, top: burstRect.y, width: burstRect.width, height: burstRect.height }]}
+          style={[
+            styles.burst,
+            { left: burstRect.x, top: burstRect.y, width: burstRect.width, height: burstRect.height },
+          ]}
         >
           <View style={styles.burstHeart}>
             <RailIcon name={ICON.saved} size={120} color={colors.accent} />
@@ -249,14 +256,18 @@ export function Feed({
           {loading ? (
             <ActivityIndicator size="large" color={colors.accent} />
           ) : (
-            <Host matchContents colorScheme="dark" seedColor={colors.accent}>
-              <Column spacing={12} alignment="center" style={{ padding: 24 }}>
-                <Text textStyle={{ fontSize: 18, fontWeight: '700', color: colors.text, textAlign: 'center' }}>
-                  {error ?? 'Nothing here yet.'}
-                </Text>
-                {onRetry ? <Button label={retryLabel} onPress={onRetry} /> : null}
-              </Column>
-            </Host>
+            <View style={styles.empty}>
+              <Text style={styles.emptyText}>{error ?? 'Nothing here yet.'}</Text>
+              {onRetry ? (
+                <Pressable
+                  onPress={onRetry}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.emptyButton, pressed && styles.pressed]}
+                >
+                  <Text style={styles.emptyButtonText}>{retryLabel}</Text>
+                </Pressable>
+              ) : null}
+            </View>
           )}
         </View>
       )}
@@ -265,7 +276,12 @@ export function Feed({
 }
 
 /** Keeps a slide's overlay over its slide while the pager scrolls (native driver). */
-function OverlayFrame({ top, height, scrollY, children }: {
+function OverlayFrame({
+  top,
+  height,
+  scrollY,
+  children,
+}: {
   top: number;
   height: number;
   scrollY: Animated.Value;
@@ -281,7 +297,8 @@ function OverlayFrame({ top, height, scrollY, children }: {
 
 function overlayIndexes(current: number, count: number): number[] {
   const out: number[] = [];
-  for (let i = Math.max(0, current - OVERLAY_RANGE); i <= Math.min(count - 1, current + OVERLAY_RANGE); i++) out.push(i);
+  for (let i = Math.max(0, current - OVERLAY_RANGE); i <= Math.min(count - 1, current + OVERLAY_RANGE); i++)
+    out.push(i);
   return out;
 }
 
@@ -292,4 +309,22 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   burst: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   burstHeart: { shadowColor: '#000', shadowOpacity: 0.6, shadowRadius: 16, shadowOffset: { width: 0, height: 2 } },
+  empty: { width: '100%', maxWidth: 420, paddingHorizontal: 32, alignItems: 'center', gap: 16 },
+  emptyText: {
+    fontFamily: fonts.sans,
+    fontSize: 18,
+    fontWeight: '600',
+    lineHeight: 25,
+    color: colors.text,
+    textAlign: 'center',
+  },
+  emptyButton: {
+    minHeight: 44,
+    paddingHorizontal: 22,
+    justifyContent: 'center',
+    borderRadius: 22,
+    backgroundColor: colors.accent,
+  },
+  emptyButtonText: { fontFamily: fonts.mono, fontSize: 15, fontWeight: '700', color: colors.onAccent },
+  pressed: { opacity: 0.7 },
 });

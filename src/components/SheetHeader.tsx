@@ -1,7 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type ColorValue } from 'react-native';
 
 import { ICON, type IconName } from '@/constants/icons';
-import { colors } from '@/constants/theme';
+import { colors, fonts } from '@/constants/theme';
 
 import { RailIcon } from './RailButton';
 
@@ -12,7 +12,7 @@ type IconButtonProps = {
   label: string;
   onPress: () => void;
   disabled?: boolean;
-  color?: string;
+  color?: ColorValue;
   /** Round filled background (used for the close button). */
   filled?: boolean;
   bounce?: unknown;
@@ -78,8 +78,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   titles: { flex: 1, minWidth: 0, paddingHorizontal: 4 },
-  title: { fontSize: 16, fontWeight: '700', color: colors.text },
-  subtitle: { fontSize: 12, color: colors.textMuted, marginTop: 1 },
+  title: { fontFamily: fonts.mono, fontSize: 16, fontWeight: '700', color: colors.text },
+  subtitle: { fontFamily: fonts.mono, fontSize: 12, color: colors.textMuted, marginTop: 1 },
   actions: { flexDirection: 'row', alignItems: 'center' },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   filled: {

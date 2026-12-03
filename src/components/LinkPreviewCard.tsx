@@ -3,7 +3,7 @@ import { memo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ICON } from '@/constants/icons';
-import { colors, tintFor } from '@/constants/theme';
+import { colors, fonts, tintFor } from '@/constants/theme';
 import { displayHost, openLink, shareItem, tapFeedback } from '@/lib/links';
 import { useLinkPreview } from '@/lib/linkPreview';
 import { removeSaved } from '@/lib/store';
@@ -104,12 +104,13 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.85 },
   media: { width: '100%', aspectRatio: 1.91 },
   placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, padding: 16 },
-  placeholderInitial: { fontSize: 44, fontWeight: '800', color: colors.text, opacity: 0.9 },
-  placeholderHost: { fontSize: 14, color: colors.textMuted },
+  placeholderInitial: { fontFamily: fonts.mono, fontSize: 44, fontWeight: '800', color: colors.text, opacity: 0.9 },
+  placeholderHost: { fontFamily: fonts.mono, fontSize: 14, color: colors.textMuted },
   body: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 4, gap: 4 },
   siteRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   favicon: { width: 16, height: 16, borderRadius: 4 },
   site: {
+    fontFamily: fonts.mono,
     flex: 1,
     fontSize: 12,
     fontWeight: '600',
@@ -117,8 +118,8 @@ const styles = StyleSheet.create({
     color: colors.textFaint,
     textTransform: 'uppercase',
   },
-  title: { fontSize: 17, fontWeight: '700', color: colors.text, lineHeight: 22 },
-  description: { fontSize: 14, color: colors.textMuted, lineHeight: 19 },
+  title: { fontFamily: fonts.mono, fontSize: 17, fontWeight: '700', color: colors.text, lineHeight: 22 },
+  description: { fontFamily: fonts.sans, fontSize: 14, color: colors.textMuted, lineHeight: 19 },
   footer: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
-  from: { flex: 1, fontSize: 13, color: colors.textFaint },
+  from: { fontFamily: fonts.mono, flex: 1, fontSize: 13, color: colors.textFaint },
 });
