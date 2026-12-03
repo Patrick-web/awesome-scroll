@@ -14,7 +14,6 @@ export function useIndex() {
   useEffect(() => {
     if (memo) return;
     let cancelled = false;
-    setError(undefined);
     loadIndex()
       .then((data) => {
         memo = data;
@@ -28,7 +27,10 @@ export function useIndex() {
     };
   }, [attempt]);
 
-  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  const retry = useCallback(() => {
+    setError(undefined);
+    setAttempt((n) => n + 1);
+  }, []);
   return { lists, error, retry };
 }
 

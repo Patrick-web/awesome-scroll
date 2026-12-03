@@ -1,5 +1,5 @@
 import { Button, Column, Host, Text } from '@expo/ui';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -34,18 +34,24 @@ export function Feed({ items, loading, error, onEndReached, onRetry, insetTop, i
   const { saved } = useStore();
   const savedIds = useMemo(() => new Set(saved.map((i) => i.id)), [saved]);
 
-  // FlatList requires these callbacks to keep a stable identity.
+  // FlatList requires onViewableItemsChanged to keep a stable identity, so it
+  // reads the latest props through refs that are updated after each render.
   const endRef = useRef(onEndReached);
-  endRef.current = onEndReached;
   const countRef = useRef(items.length);
-  countRef.current = items.length;
-  const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: (ListViewToken & { item: FeedItem })[] }) => {
-    for (const v of viewableItems) {
-      if (!v.isViewable) continue;
-      markSeen(v.item.id);
-      if (v.index != null && v.index >= countRef.current - PREFETCH_THRESHOLD) endRef.current?.();
-    }
-  }).current;
+  useEffect(() => {
+    endRef.current = onEndReached;
+    countRef.current = items.length;
+  });
+  const [onViewableItemsChanged] = useState(
+    () =>
+      ({ viewableItems }: { viewableItems: (ListViewToken & { item: FeedItem })[] }) => {
+        for (const v of viewableItems) {
+          if (!v.isViewable) continue;
+          markSeen(v.item.id);
+          if (v.index != null && v.index >= countRef.current - PREFETCH_THRESHOLD) endRef.current?.();
+        }
+      },
+  );
 
   const onLayout = (e: LayoutChangeEvent) => setHeight(Math.round(e.nativeEvent.layout.height));
 
