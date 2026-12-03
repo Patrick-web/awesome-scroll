@@ -1,0 +1,91 @@
+name: Android build
+
+# Builds a release APK on GitHub's runners (expo prebuild + Gradle, no EAS
+# account or secrets needed).
+#   - push to main  -> updates the "latest" pre-release with the new APK
+#   - push a v* tag -> creates a versioned release with the APK
+#   - manual run    -> APK as a workflow artifact only
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write # publish releases
+
+jobs:
+  apk:
+    name: Release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - run: npm ci
+
+      # Generates android/ from app.json and config plugins (it's gitignored).
+      - name: Expo prebuild
+        run: npx expo prebuild --platform android --no-install
+
+      # arm64-v8a covers practically every Android phone from the last
+      # several years and keeps the build fast. Release builds are signed
+      # with the template's debug keystore, so the APK can be sideloaded but
+      # isn't suitable for the Play Store.
+      - name: Gradle assembleRelease
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+
+      - name: Name APK
+        id: apk
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then label="$GITHUB_REF_NAME"; else label="${GITHUB_SHA::7}"; fi
+          path="awesome-scroll-$label.apk"
+          mv android/app/build/outputs/apk/release/app-release.apk "$path"
+          echo "path=$path" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.apk.outputs.path }}
+          path: ${{ steps.apk.outputs.path }}
+          if-no-files-found: error
+
+      - name: Publish "latest" pre-release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest "${{ steps.apk.outputs.path }}" \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Latest build (main)" \
+            --notes "Android APK built from ${GITHUB_SHA::7} on main. Install by opening the APK on your phone (allow installs from unknown sources)."
+
+      - name: Publish versioned release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "${{ steps.apk.outputs.path }}" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes
