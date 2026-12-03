@@ -1,5 +1,7 @@
 # Awesome Scroll
 
+[![CI](https://github.com/Patrick-web/awesome-scroll/actions/workflows/ci.yml/badge.svg)](https://github.com/Patrick-web/awesome-scroll/actions/workflows/ci.yml) [![Android build](https://github.com/Patrick-web/awesome-scroll/actions/workflows/android.yml/badge.svg)](https://github.com/Patrick-web/awesome-scroll/actions/workflows/android.yml)
+
 Scroll GitHub's [awesome lists](https://github.com/sindresorhus/awesome) like a TikTok feed.
 
 Awesome lists are great for discovering projects, but reading long markdown READMEs gets tiring. Awesome Scroll turns every entry into a full-screen card: swipe up for the next one, tap to open, double-tap to save. A **Surprise** feed mixes random items from random lists, so you run into hidden gems from lists you'd never open on purpose.
@@ -16,6 +18,10 @@ Built with [Expo](https://expo.dev) (SDK 58), [Expo Router](https://docs.expo.de
 - **Seen tracking**: items you've already scrolled past are skipped (resettable).
 - **Offline**: parsed lists are cached for 24 hours, and the stale copy is used when there's no connection.
 - **No GitHub token or API**: READMEs come from `raw.githubusercontent.com`, which has no API rate limit.
+
+## Download (Android)
+
+Get the APK from the [**latest** release](https://github.com/Patrick-web/awesome-scroll/releases/tag/latest), which is rebuilt on every push to `main`, or from a [versioned release](https://github.com/Patrick-web/awesome-scroll/releases). Open it on your phone and allow installs from unknown sources.
 
 ## Getting started
 
@@ -36,6 +42,21 @@ npm run web        # or open in the browser
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | `expo lint` |
 | `npm run test:parser` | Parse the live index and a sample of lists, and fail on regressions. `npm run test:parser -- 10` also checks 10 random lists. |
+
+## CI and releases
+
+| Workflow | Trigger | What it does |
+|---|---|---|
+| [`ci.yml`](.github/workflows/ci.yml) | push to `main`, pull requests | typecheck, lint, parser smoke test, web export |
+| [`android.yml`](.github/workflows/android.yml) | push to `main` (code changes), `v*` tags, manual | `expo prebuild` + Gradle `assembleRelease` → APK |
+
+The Android build runs on GitHub's runners, so no EAS account or secrets are needed. It targets `arm64-v8a`, which covers practically all current phones. A push to `main` replaces the `latest` pre-release. To cut a versioned release, tag it:
+
+```bash
+git tag v1.0.0 && git push origin v1.0.0
+```
+
+Release APKs are signed with the Expo template's debug keystore. That's fine for sideloading but not for the Play Store, which needs your own upload key (see [signed APKs](https://reactnative.dev/docs/signed-apk-android)) or EAS Build.
 
 ## Project structure
 
@@ -68,6 +89,7 @@ src/
     links.ts                 open, share, haptics
   constants/theme.ts         colors
 scripts/check-parser.ts      parser smoke test against live READMEs
+.github/workflows/           CI and Android APK builds
 docs/how-it-works.md         data flow, parser rules, feeds, storage
 ```
 
