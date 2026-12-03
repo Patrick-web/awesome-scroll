@@ -4,7 +4,8 @@ import { Pressable, StyleSheet, Text as RNText, View, type LayoutChangeEvent } f
 
 import { colors, fonts, tintFor } from '@/constants/theme';
 import { previewImageUrl } from '@/lib/github';
-import { displayHost, expand, tapFeedback } from '@/lib/links';
+import { haptic } from '@/lib/haptics';
+import { displayHost, expand } from '@/lib/links';
 import { toggleSaved } from '@/lib/store';
 import type { FeedItem } from '@/lib/types';
 
@@ -39,7 +40,7 @@ export const FeedCard = memo(function FeedCard({ item, height, saved, onBurst, o
       clearTimeout(singleTapTimer.current);
       lastTap.current = 0;
       if (!saved) toggleSaved(item);
-      tapFeedback();
+      haptic('success');
       onBurst();
       return;
     }

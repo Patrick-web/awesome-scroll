@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
 import { showDialog } from '@/lib/dialog';
+import { haptic } from '@/lib/haptics';
 import { parseRepoInput } from '@/lib/github';
 import { openRepoFeed } from '@/lib/links';
 
@@ -32,6 +33,7 @@ export function ShareIntentHandler() {
     const shared = [shareIntent.webUrl, shareIntent.text].filter(Boolean).join(' ');
     resetShareIntent();
     const ref = parseRepoInput(shared);
+    haptic(ref ? 'success' : 'error');
     if (ref) openRepoFeed(ref);
     else
       showDialog({

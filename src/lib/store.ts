@@ -19,13 +19,23 @@ type State = {
   followed: AwesomeList[];
   /** Which loading animation slides show. */
   veil: VeilStyle;
+  /** A light tick each time a swipe lands on a new slide. */
+  swipeTick: boolean;
 };
 
 /** Cap the seen history so storage stays small. Oldest ids are dropped first. */
 const MAX_SEEN = 10_000;
 const MAX_PASTED = 10;
 
-let state: State = { ready: false, saved: [], seen: new Set(), pasted: [], followed: [], veil: 'scanlines' };
+let state: State = {
+  ready: false,
+  saved: [],
+  seen: new Set(),
+  pasted: [],
+  followed: [],
+  veil: 'scanlines',
+  swipeTick: true,
+};
 const listeners = new Set<() => void>();
 let seenOrder: string[] = [];
 let persistSeenTimer: ReturnType<typeof setTimeout> | undefined;
@@ -45,12 +55,13 @@ let hydrating: Promise<void> | undefined;
 /** Load saved items and seen history from storage. Safe to call repeatedly. */
 export function hydrate(): Promise<void> {
   hydrating ??= (async () => {
-    const [saved, seen, pasted, followed, veil] = await Promise.all([
+    const [saved, seen, pasted, followed, veil, swipeTick] = await Promise.all([
       getJSON<FeedItem[]>('saved'),
       getJSON<string[]>('seen'),
       getJSON<AwesomeList[]>('pasted'),
       getJSON<AwesomeList[]>('followed'),
       getJSON<VeilStyle>('veil'),
+      getJSON<boolean>('swipeTick'),
     ]);
     seenOrder = seen ?? [];
     emit({
@@ -60,6 +71,7 @@ export function hydrate(): Promise<void> {
       pasted: pasted ?? [],
       followed: followed ?? [],
       veil: veil && VEIL_STYLES.includes(veil) ? veil : 'scanlines',
+      swipeTick: swipeTick ?? true,
     });
   })();
   return hydrating;
@@ -142,6 +154,20 @@ export function setVeil(veil: VeilStyle) {
   void setJSON('veil', veil);
 }
 
+export function setSwipeTick(swipeTick: boolean) {
+  emit({ swipeTick });
+  void setJSON('swipeTick', swipeTick);
+}
+
+/** Current swipe-tick setting, for event handlers. */
+export function getSwipeTick(): boolean {
+  return state.swipeTick;
+}
+
 export function useStore(): State {
-  return useSyncExternalStore(subscribe, () => state, () => state);
+  return useSyncExternalStore(
+    subscribe,
+    () => state,
+    () => state,
+  );
 }

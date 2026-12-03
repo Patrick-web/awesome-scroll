@@ -86,7 +86,8 @@ export function PreviewPool({
   onFailed,
 }: Props) {
   const slotIndex: (number | null)[] = Array.from({ length: README_SLOTS }, () => null);
-  for (let i = Math.max(0, current - 1); i <= Math.min(items.length - 1, current + 1); i++) slotIndex[i % README_SLOTS] = i;
+  for (let i = Math.max(0, current - 1); i <= Math.min(items.length - 1, current + 1); i++)
+    slotIndex[i % README_SLOTS] = i;
 
   useEffect(() => {
     for (let i = current + 2; i <= current + 1 + PREFETCH_AHEAD && i < items.length; i++) {
@@ -127,6 +128,7 @@ export function PreviewPool({
         scrollY={scrollY}
         onShown={onShown}
         onFailed={onFailed}
+        padTop={contentInsetTop}
       />
     </View>
   );
@@ -151,7 +153,11 @@ function useFrame({ item, index, pageHeight, rect, scrollY, onShown }: FrameProp
   const shown = item != null && rect != null && readyId === item.id;
 
   useEffect(() => {
-    Animated.timing(opacity, { toValue: shown ? 1 : 0, duration: shown ? 160 : 0, useNativeDriver: NATIVE_DRIVER }).start();
+    Animated.timing(opacity, {
+      toValue: shown ? 1 : 0,
+      duration: shown ? 160 : 0,
+      useNativeDriver: NATIVE_DRIVER,
+    }).start();
   }, [shown, opacity]);
 
   const shownId = shown ? item.id : null;
@@ -164,10 +170,7 @@ function useFrame({ item, index, pageHeight, rect, scrollY, onShown }: FrameProp
   const r = rect ?? HIDDEN;
   const top = (index ?? -10) * pageHeight + r.y;
   const translateY = useMemo(() => Animated.subtract(top, scrollY), [top, scrollY]);
-  const style = [
-    styles.frame,
-    { left: r.x, width: r.width, height: r.height, opacity, transform: [{ translateY }] },
-  ];
+  const style = [styles.frame, { left: r.x, width: r.width, height: r.height, opacity, transform: [{ translateY }] }];
   return { style, setReadyId };
 }
 
@@ -219,7 +222,7 @@ function SiteFrame(props: FrameProps) {
 
   return (
     <Animated.View style={style}>
-      <SiteSlot url={url} onReady={() => id && setReadyId(id)} />
+      <SiteSlot url={url} padTop={props.padTop ?? 0} onReady={() => id && setReadyId(id)} />
     </Animated.View>
   );
 }

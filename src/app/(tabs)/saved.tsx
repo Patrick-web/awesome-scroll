@@ -9,7 +9,8 @@ import { colors, fonts } from '@/constants/theme';
 import { nextVeil, VEIL_LABELS } from '@/constants/veil';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
 import { clearCache } from '@/lib/storage';
-import { clearSeen, getSeen, setVeil, useStore } from '@/lib/store';
+import { haptic } from '@/lib/haptics';
+import { clearSeen, getSeen, setSwipeTick, setVeil, useStore } from '@/lib/store';
 import type { FeedItem } from '@/lib/types';
 
 /** The web build draws its tab bar across the top. */
@@ -19,7 +20,7 @@ const WEB_TAB_BAR = 72;
 export default function SavedScreen() {
   const insets = useSafeAreaInsets();
   const tabBar = useTabBarInset();
-  const { saved, veil } = useStore();
+  const { saved, veil, swipeTick } = useStore();
   const [notice, setNotice] = useState('');
 
   const flash = (text: string) => {
@@ -49,7 +50,24 @@ export default function SavedScreen() {
           onPress={() => void clearCache().then(() => flash('Cached lists cleared. They reload on next open.'))}
         />
         {Platform.OS !== 'web' ? (
-          <Pill label={`Effect: ${VEIL_LABELS[veil]}`} onPress={() => setVeil(nextVeil(veil))} active />
+          <>
+            <Pill
+              label={`Effect: ${VEIL_LABELS[veil]}`}
+              onPress={() => {
+                haptic('select');
+                setVeil(nextVeil(veil));
+              }}
+              active
+            />
+            <Pill
+              label={`Swipe haptics: ${swipeTick ? 'On' : 'Off'}`}
+              onPress={() => {
+                setSwipeTick(!swipeTick);
+                if (!swipeTick) haptic('tick');
+              }}
+              active={swipeTick}
+            />
+          </>
         ) : null}
       </View>
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}

@@ -1,15 +1,27 @@
-import { Image } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
-import { Platform, Pressable, StyleSheet, Text, View, type ColorValue } from 'react-native';
+import { memo, useEffect, useRef } from 'react';
+import { Pressable, StyleSheet, Text, View, type ColorValue } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { SvgXml } from 'react-native-svg';
 
+import { SOLAR, SOLAR_SIZE } from '@/constants/generated/solarIcons';
 import type { IconName } from '@/constants/icons';
 import { colors, fonts } from '@/constants/theme';
 
-/**
- * An icon: SF Symbol on iOS (through expo-image, which can bounce it), Material
- * Symbol on Android and web (expo-symbols).
- */
-export function RailIcon({
+const XML = Object.fromEntries(
+  Object.entries(SOLAR).map(([k, body]) => [
+    k,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SOLAR_SIZE} ${SOLAR_SIZE}">${body}</svg>`,
+  ]),
+) as Record<IconName, string>;
+
+/** A Solar icon (react-native-svg), drawn the same on every platform. */
+export const RailIcon = memo(function RailIcon({
   name,
   size = 30,
   color = colors.text,
@@ -18,26 +30,27 @@ export function RailIcon({
   name: IconName;
   size?: number;
   color?: ColorValue;
-  /** Bounce when this value changes (e.g. saved state), iOS only. */
+  /** Pop when this value changes (e.g. saved state). */
   bounce?: unknown;
 }) {
-  if (Platform.OS === 'ios') {
-    return (
-      <Image
-        key={String(bounce)}
-        source={`sf:${name.ios}`}
-        // iOS colours are always hex strings (Material You is Android only).
-        tintColor={color as string}
-        style={{ width: size, height: size }}
-        contentFit="contain"
-        sfEffect={bounce === undefined ? undefined : 'bounce'}
-      />
-    );
-  }
+  const scale = useSharedValue(1);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (bounce === undefined) return;
+    scale.value = withSequence(withTiming(1.25, { duration: 110 }), withSpring(1, { damping: 8, stiffness: 260 }));
+  }, [bounce, scale]);
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+
   return (
-    <SymbolView name={{ ios: name.ios, android: name.material, web: name.material }} tintColor={color} size={size} />
+    <Animated.View style={[{ width: size, height: size }, style]}>
+      <SvgXml xml={XML[name]} width={size} height={size} color={color} />
+    </Animated.View>
   );
-}
+});
 
 type Props = {
   icon: IconName;

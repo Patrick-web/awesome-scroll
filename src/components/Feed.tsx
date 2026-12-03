@@ -9,6 +9,8 @@ import {
   Text,
   View,
   type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type ListViewToken,
 } from 'react-native';
 
@@ -16,7 +18,8 @@ import { ICON } from '@/constants/icons';
 import { auroraFor, colors, fonts } from '@/constants/theme';
 import { PREFETCH_THRESHOLD } from '@/hooks/useFeed';
 import { channelOf, useIndex } from '@/hooks/useIndex';
-import { markSeen, useStore } from '@/lib/store';
+import { haptic } from '@/lib/haptics';
+import { getSwipeTick, markSeen, useStore } from '@/lib/store';
 import type { FeedItem } from '@/lib/types';
 
 import { FeedCard } from './FeedCard';
@@ -24,6 +27,7 @@ import { LoadingVeil } from './preview/LoadingVeil';
 import { PreviewPool, type ArtworkRect } from './preview/PreviewPool';
 import { RailIcon } from './RailButton';
 import { SlideOverlay } from './SlideOverlay';
+import { TopFade } from './TopFade';
 
 type Props = {
   items: FeedItem[];
@@ -145,6 +149,27 @@ export function Feed({
   const currentItem = items[Math.min(current, items.length - 1)];
   const burstRect = currentItem ? rects[currentItem.id] : undefined;
 
+  // A tick when a swipe lands on a new slide (not for scrolls the app makes itself).
+  const dragged = useRef(false);
+  const settledPage = useRef(0);
+  const onScrollBeginDrag = useCallback(() => {
+    dragged.current = true;
+  }, []);
+  const onMomentumScrollEnd = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      if (height <= 0) return;
+      const page = Math.round(e.nativeEvent.contentOffset.y / height);
+      if (dragged.current && page !== settledPage.current && getSwipeTick()) haptic('tick');
+      dragged.current = false;
+      settledPage.current = page;
+    },
+    [height],
+  );
+  // A new feed starts at the top.
+  useEffect(() => {
+    settledPage.current = 0;
+  }, [firstId]);
+
   const onLayout = (e: LayoutChangeEvent) => setHeight(Math.round(e.nativeEvent.layout.height));
 
   const renderItem = useCallback(
@@ -180,6 +205,8 @@ export function Feed({
           disableIntervalMomentum
           showsVerticalScrollIndicator={false}
           onScroll={onScroll}
+          onScrollBeginDrag={onScrollBeginDrag}
+          onMomentumScrollEnd={onMomentumScrollEnd}
           scrollEventThrottle={16}
           onViewableItemsChanged={onViewableItemsChanged}
           viewabilityConfig={VIEWABILITY}
@@ -235,6 +262,8 @@ export function Feed({
             </OverlayFrame>
           );
         })}
+
+      {Platform.OS !== 'web' && height > 0 && items.length > 0 && <TopFade height={insetTop} />}
 
       {burstKey > 0 && burstRect && (
         <View

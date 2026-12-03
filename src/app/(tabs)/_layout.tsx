@@ -2,23 +2,43 @@ import { NativeTabs } from 'expo-router/native-tabs';
 
 import { colors } from '@/constants/theme';
 
+/** Solar icons (Broken, Bold when selected), rendered to PNG by scripts/gen-icons.mjs. */
+const TAB_ICONS = {
+  surprise: {
+    default: require('../../../assets/tab-icons/surprise.png'),
+    selected: require('../../../assets/tab-icons/surprise-selected.png'),
+  },
+  following: {
+    default: require('../../../assets/tab-icons/following.png'),
+    selected: require('../../../assets/tab-icons/following-selected.png'),
+  },
+  topics: {
+    default: require('../../../assets/tab-icons/topics.png'),
+    selected: require('../../../assets/tab-icons/topics-selected.png'),
+  },
+  saved: {
+    default: require('../../../assets/tab-icons/saved.png'),
+    selected: require('../../../assets/tab-icons/saved-selected.png'),
+  },
+};
+
 export default function TabsLayout() {
   return (
     <NativeTabs backgroundColor={colors.background} tintColor={colors.accent} iconColor={colors.textMuted}>
       <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Icon sf={{ default: 'sparkles', selected: 'sparkles' }} md="auto_awesome" />
+        <NativeTabs.Trigger.Icon src={TAB_ICONS.surprise} renderingMode="template" />
         <NativeTabs.Trigger.Label>Surprise</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="following">
-        <NativeTabs.Trigger.Icon sf={{ default: 'person.2', selected: 'person.2.fill' }} md="group" />
+        <NativeTabs.Trigger.Icon src={TAB_ICONS.following} renderingMode="template" />
         <NativeTabs.Trigger.Label>Following</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="topics">
-        <NativeTabs.Trigger.Icon sf="square.grid.2x2" md="grid_view" />
+        <NativeTabs.Trigger.Icon src={TAB_ICONS.topics} renderingMode="template" />
         <NativeTabs.Trigger.Label>Topics</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="saved">
-        <NativeTabs.Trigger.Icon sf={{ default: 'heart', selected: 'heart.fill' }} md="favorite" />
+        <NativeTabs.Trigger.Icon src={TAB_ICONS.saved} renderingMode="template" />
         <NativeTabs.Trigger.Label>Saved</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>

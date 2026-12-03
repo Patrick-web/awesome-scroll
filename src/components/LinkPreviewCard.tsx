@@ -4,7 +4,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ICON } from '@/constants/icons';
 import { colors, fonts, tintFor } from '@/constants/theme';
-import { displayHost, openLink, shareItem, tapFeedback } from '@/lib/links';
+import { haptic } from '@/lib/haptics';
+import { displayHost, openLink, shareItem } from '@/lib/links';
 import { useLinkPreview } from '@/lib/linkPreview';
 import { removeSaved } from '@/lib/store';
 import type { FeedItem } from '@/lib/types';
@@ -84,7 +85,7 @@ export const LinkPreviewCard = memo(function LinkPreviewCard({ item }: { item: F
             color={colors.accent}
             onPress={() => {
               removeSaved(item.id);
-              tapFeedback();
+              haptic('off');
             }}
           />
         </View>

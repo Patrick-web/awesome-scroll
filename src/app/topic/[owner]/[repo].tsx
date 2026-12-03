@@ -1,14 +1,15 @@
-import { Button, Host, Row, Spacer, Text } from '@expo/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Feed } from '@/components/Feed';
+import { IconButton } from '@/components/SheetHeader';
+import { ICON } from '@/constants/icons';
 import { colors, fonts } from '@/constants/theme';
 import { useFeed, type FeedSource } from '@/hooks/useFeed';
 import { PASTED_CATEGORY, useList } from '@/hooks/useIndex';
-import { rememberPasted, toggleFollow, useStore } from '@/lib/store';
+import { rememberPasted } from '@/lib/store';
 
 const HEADER_HEIGHT = 52;
 
@@ -30,11 +31,6 @@ export default function TopicScreen() {
   }, [loaded, list]);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/topics'));
 
-  const { followed } = useStore();
-  const isFollowing = !!list && followed.some((l) => l.key === list.key);
-  // The logo comes from parsing the README, so it rides on the items.
-  const logo = feed.items[0]?.list.logo;
-
   return (
     <View style={styles.root}>
       <Feed
@@ -47,25 +43,12 @@ export default function TopicScreen() {
         channelKey={list?.key}
       />
       <View style={[styles.header, { paddingTop: insets.top }]}>
-        <Host matchContents={{ vertical: true }} style={styles.headerHost} colorScheme="dark" seedColor={colors.accent}>
-          <Row spacing={8} alignment="center">
-            <Button label="‹ Back" variant="text" onPress={back} />
-            <Text
-              numberOfLines={1}
-              textStyle={{ fontFamily: fonts.mono, fontSize: 17, fontWeight: '700', color: colors.text }}
-            >
-              {list?.title ?? `${owner}/${repo}`}
-            </Text>
-            <Spacer />
-            {list ? (
-              <Button
-                label={isFollowing ? 'Following' : '+ Follow'}
-                variant={isFollowing ? 'outlined' : 'filled'}
-                onPress={() => toggleFollow({ ...list, logo: logo ?? list.logo })}
-              />
-            ) : null}
-          </Row>
-        </Host>
+        <View style={styles.headerRow}>
+          <Text style={styles.title} numberOfLines={1}>
+            {list?.title ?? `${owner}/${repo}`}
+          </Text>
+          <IconButton icon={ICON.back} label="Back" onPress={back} />
+        </View>
       </View>
     </View>
   );
@@ -79,5 +62,16 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
   },
-  headerHost: { width: '100%', minHeight: HEADER_HEIGHT, paddingLeft: 8, paddingRight: 16, justifyContent: 'center' },
+  headerRow: { height: HEADER_HEIGHT, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center' },
+  // Centred on the screen, clear of the back button on either side.
+  title: {
+    position: 'absolute',
+    left: 60,
+    right: 60,
+    textAlign: 'center',
+    fontFamily: fonts.mono,
+    fontSize: 17,
+    fontWeight: '700',
+    color: colors.text,
+  },
 });

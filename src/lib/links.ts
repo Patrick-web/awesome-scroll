@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { Platform, Share } from 'react-native';
 
@@ -57,11 +56,6 @@ export async function shareItem(item: Pick<FeedItem, 'name' | 'url' | 'descripti
   } catch {
     // User cancelled the share sheet.
   }
-}
-
-/** Light haptic tap on iOS/Android; no-op on web. */
-export function tapFeedback() {
-  if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 }
 
 /** "github.com/owner/repo" or "example.com" for display. */

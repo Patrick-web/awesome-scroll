@@ -15,7 +15,8 @@ import { useTabBarInset } from '@/hooks/useTabBarInset';
 import { showDialog } from '@/lib/dialog';
 import { pickRandom } from '@/lib/feed';
 import { parseRepoInput } from '@/lib/github';
-import { openRepoFeed, tapFeedback } from '@/lib/links';
+import { haptic, toggleHaptic } from '@/lib/haptics';
+import { openRepoFeed } from '@/lib/links';
 import { toggleFollow, useStore } from '@/lib/store';
 import type { AwesomeList, RepoRef } from '@/lib/types';
 
@@ -41,6 +42,7 @@ async function pasteLink() {
     // Paste denied (iOS) or clipboard unavailable (web without permission).
   }
   const ref = parseRepoInput(text);
+  haptic(ref ? 'success' : 'error');
   if (ref) openRepoFeed(ref);
   else
     showDialog({
@@ -119,13 +121,16 @@ export default function TopicsScreen() {
   }, [followed, pasted]);
 
   const selectCategory = (c: string) => {
+    if (c !== category) haptic('select');
     setCategory(c);
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
   };
 
   const random = () => {
     const [pick] = pickRandom(filtered.length ? filtered : (lists ?? []), 1);
-    if (pick) openTopic(pick);
+    if (!pick) return;
+    haptic('pop');
+    openTopic(pick);
   };
 
   const bottom = Math.max(tabBar, insets.bottom) + 16;
@@ -345,8 +350,7 @@ const TopicRow = memo(function TopicRow({
       </Pressable>
       <Pressable
         onPress={() => {
-          toggleFollow(list);
-          tapFeedback();
+          toggleHaptic(toggleFollow(list));
         }}
         hitSlop={8}
         style={({ pressed }) => [styles.follow, followed && styles.followOn, pressed && styles.pressed]}

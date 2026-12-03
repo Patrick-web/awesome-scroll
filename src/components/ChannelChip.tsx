@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { colors, fonts } from '@/constants/theme';
 import { showDialog } from '@/lib/dialog';
+import { haptic, toggleHaptic } from '@/lib/haptics';
 import { openRepoFeed } from '@/lib/links';
 import { forgetPasted, toggleFollow } from '@/lib/store';
 import type { AwesomeList } from '@/lib/types';
@@ -18,21 +19,27 @@ type Props = {
 
 /** A list's avatar with its short name. Tap opens its feed. */
 export function ChannelChip({ list, kind, overMedia }: Props) {
-  const onLongPress = () =>
-    kind === 'followed'
-      ? showDialog({
-          title: `Unfollow ${list.title}?`,
-          message: 'Its links leave your Following feed.',
-          confirmLabel: 'Unfollow',
-          destructive: true,
-          onConfirm: () => toggleFollow(list),
-        })
-      : showDialog({
-          title: `Remove ${list.title} from recents?`,
-          confirmLabel: 'Remove',
-          destructive: true,
-          onConfirm: () => forgetPasted(list.key),
-        });
+  const onLongPress = () => {
+    haptic('longPress');
+    if (kind === 'followed')
+      showDialog({
+        title: `Unfollow ${list.title}?`,
+        message: 'Its links leave your Following feed.',
+        confirmLabel: 'Unfollow',
+        destructive: true,
+        onConfirm: () => toggleHaptic(toggleFollow(list)),
+      });
+    else
+      showDialog({
+        title: `Remove ${list.title} from recents?`,
+        confirmLabel: 'Remove',
+        destructive: true,
+        onConfirm: () => {
+          forgetPasted(list.key);
+          haptic('off');
+        },
+      });
+  };
   return (
     <Pressable
       onPress={() => openRepoFeed(list)}

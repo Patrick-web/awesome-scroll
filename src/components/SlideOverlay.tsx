@@ -6,7 +6,8 @@ import { Pressable, StyleSheet, Text, View, type ColorValue } from 'react-native
 import { ICON as ICONS } from '@/constants/icons';
 import { colors, fonts, tintFor } from '@/constants/theme';
 import { repoUrl } from '@/lib/github';
-import { expand, openLink, openRepoFeed, shareItem, tapFeedback } from '@/lib/links';
+import { toggleHaptic } from '@/lib/haptics';
+import { expand, openLink, openRepoFeed, shareItem } from '@/lib/links';
 import { toggleFollow, toggleSaved } from '@/lib/store';
 import type { AwesomeList, FeedItem } from '@/lib/types';
 
@@ -43,12 +44,12 @@ export const SlideOverlay = memo(function SlideOverlay({
   onBurst,
 }: Props) {
   const save = () => {
-    if (toggleSaved(item)) onBurst();
-    tapFeedback();
+    const now = toggleSaved(item);
+    if (now) onBurst();
+    toggleHaptic(now);
   };
   const follow = () => {
-    toggleFollow(channel);
-    tapFeedback();
+    toggleHaptic(toggleFollow(channel));
   };
   const openChannel = () => {
     if (!inChannel) openRepoFeed(channel);

@@ -8,7 +8,8 @@ import { ReadmeView } from '@/components/ReadmeView';
 import { ICON, IconButton, SheetHeader } from '@/components/SheetHeader';
 import { colors, fonts } from '@/constants/theme';
 import { repoUrl } from '@/lib/github';
-import { expandedItem, openLink, shareItem, tapFeedback } from '@/lib/links';
+import { toggleHaptic } from '@/lib/haptics';
+import { expandedItem, openLink, shareItem } from '@/lib/links';
 import { getReadme } from '@/lib/readmeCache';
 import { readmeToHtml } from '@/lib/readmeHtml';
 import { toggleSaved, useStore } from '@/lib/store';
@@ -60,8 +61,7 @@ export default function ReadmeScreen() {
             color={isSaved ? colors.accent : colors.text}
             bounce={isSaved}
             onPress={() => {
-              toggleSaved(item);
-              tapFeedback();
+              toggleHaptic(toggleSaved(item));
             }}
           />
         ) : null}

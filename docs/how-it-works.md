@@ -75,7 +75,7 @@ The share sheet is native code, so it's switched off in Expo Go and on web. It w
 
 Each slide is full screen, in three layers:
 
-1. `FeedCard`: the background artwork and the tap target (tap expands, double-tap saves with a heart burst).
+1. `FeedCard`: the background artwork and the tap target (tap expands, double-tap saves with a bookmark burst).
 2. `PreviewPool`: the live README or site, filling the slide (below).
 3. `SlideOverlay`: scrims, the name and description at the bottom left, and the right rail (channel avatar with follow badge, which opens the list, then Save, Share, Open, GitHub). `Feed` draws overlays for the previous, current and next slide and moves them with the same scroll offset as the pool. Empty overlay areas pass touches through, so swiping still works.
 
