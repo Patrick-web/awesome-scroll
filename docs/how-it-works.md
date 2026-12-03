@@ -53,7 +53,9 @@ The parser in `src/lib/parse.ts` is deliberately tolerant:
 | Duplicate URLs within a list | Kept once |
 | Anything else | Line skipped; the rest of the list still loads |
 
-Lists that use tables instead of bullets yield few or no items; the feed shows a message for those.
+A few lists don't use bullets at all. Some use tables, some use one heading per entry (e.g. `romantsegelskyi/rbooks`), and some keep their content outside the README. These yield few or no items. A topic feed shows a message for them, and the surprise feed skips them.
+
+`npm run test:parser` checks the parser against the live index and a fixed sample of lists (`-- N` adds N random lists). It fails if a sample list yields fewer than 50 items or if markdown leaks into names or descriptions.
 
 ## Feeds
 
