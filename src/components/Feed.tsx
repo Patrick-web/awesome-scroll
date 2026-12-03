@@ -1,9 +1,12 @@
 import { Button, Column, Host, Text } from '@expo/ui';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useIsFocused } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
-  FlatList,
+  Animated,
+  Platform,
   StyleSheet,
+  Text as RNText,
   View,
   type LayoutChangeEvent,
   type ListViewToken,
@@ -11,10 +14,13 @@ import {
 
 import { colors } from '@/constants/theme';
 import { PREFETCH_THRESHOLD } from '@/hooks/useFeed';
+import { channelOf, useIndex } from '@/hooks/useIndex';
 import { markSeen, useStore } from '@/lib/store';
 import type { FeedItem } from '@/lib/types';
 
 import { FeedCard } from './FeedCard';
+import { PreviewPool, type ArtworkRect } from './preview/PreviewPool';
+import { SlideOverlay } from './SlideOverlay';
 
 type Props = {
   items: FeedItem[];
@@ -22,17 +28,80 @@ type Props = {
   error?: string;
   onEndReached?: () => void;
   onRetry?: () => void;
+  /** Space kept clear at the top (status bar, header) and bottom (tab bar) for the overlay. */
   insetTop: number;
   insetBottom: number;
+  /** Key of the list this feed shows, if it's a single list's feed (its channel taps do nothing). */
+  channelKey?: string;
+  /** Label for the button under the empty/error message (default "Try again"). */
+  retryLabel?: string;
 };
 
 const VIEWABILITY = { itemVisiblePercentThreshold: 60 };
+const BURST_MS = 650;
 
-/** Full-screen vertical pager: one card per screen, swipe up for the next. */
-export function Feed({ items, loading, error, onEndReached, onRetry, insetTop, insetBottom }: Props) {
+/** Slides around the current one that get an overlay (they can be on screen mid-swipe). */
+const OVERLAY_RANGE = 1;
+
+/**
+ * Full-screen vertical pager, one slide per screen, in three layers:
+ * 1. the list of slides (placeholder image and tap target),
+ * 2. `PreviewPool`: reused WebViews showing each slide's live README or site,
+ * 3. `SlideOverlay`s: text and the button rail, for the slides near the current one.
+ * Layers 2 and 3 follow the scroll offset on the native thread.
+ */
+export function Feed({
+  items,
+  loading,
+  error,
+  onEndReached,
+  onRetry,
+  insetTop,
+  insetBottom,
+  channelKey,
+  retryLabel = 'Try again',
+}: Props) {
   const [height, setHeight] = useState(0);
-  const { saved } = useStore();
+  const { saved, followed } = useStore();
+  const { lists } = useIndex();
   const savedIds = useMemo(() => new Set(saved.map((i) => i.id)), [saved]);
+  const followedKeys = useMemo(() => new Set(followed.map((l) => l.key)), [followed]);
+  const focused = useIsFocused();
+  const [current, setCurrent] = useState(0);
+  const [rects, setRects] = useState<Record<string, ArtworkRect>>({});
+  const [burstKey, setBurstKey] = useState(0);
+  const burstTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  // Drives the preview layer's position on the native thread.
+  const [scrollY] = useState(() => new Animated.Value(0));
+  const [onScroll] = useState(() =>
+    Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: Platform.OS !== 'web' }),
+  );
+
+  // Each slide reports the area the live preview covers (the whole slide).
+  const onArtworkLayout = useCallback((id: string, e: LayoutChangeEvent) => {
+    const { x, y, width, height: h } = e.nativeEvent.layout;
+    setRects((prev) => {
+      const p = prev[id];
+      if (p && p.x === x && p.y === y && p.width === width && p.height === h) return prev;
+      return { ...prev, [id]: { x, y, width, height: h } };
+    });
+  }, []);
+
+  const onBurst = useCallback(() => {
+    clearTimeout(burstTimer.current);
+    setBurstKey((k) => k + 1);
+    burstTimer.current = setTimeout(() => setBurstKey(0), BURST_MS);
+  }, []);
+  useEffect(() => () => clearTimeout(burstTimer.current), []);
+
+  // A new feed (refresh, another topic) starts at the top.
+  const firstId = items[0]?.id;
+  const [feedFirstId, setFeedFirstId] = useState(firstId);
+  if (feedFirstId !== firstId) {
+    setFeedFirstId(firstId);
+    setCurrent(0);
+  }
 
   // FlatList requires onViewableItemsChanged to keep a stable identity, so it
   // reads the latest props through refs that are updated after each render.
@@ -48,10 +117,14 @@ export function Feed({ items, loading, error, onEndReached, onRetry, insetTop, i
         for (const v of viewableItems) {
           if (!v.isViewable) continue;
           markSeen(v.item.id);
+          if (v.index != null) setCurrent(v.index);
           if (v.index != null && v.index >= countRef.current - PREFETCH_THRESHOLD) endRef.current?.();
         }
       },
   );
+
+  const currentItem = items[Math.min(current, items.length - 1)];
+  const burstRect = currentItem ? rects[currentItem.id] : undefined;
 
   const onLayout = (e: LayoutChangeEvent) => setHeight(Math.round(e.nativeEvent.layout.height));
 
@@ -61,11 +134,11 @@ export function Feed({ items, loading, error, onEndReached, onRetry, insetTop, i
         item={item}
         height={height}
         saved={savedIds.has(item.id)}
-        insetTop={insetTop}
-        insetBottom={insetBottom}
+        onBurst={onBurst}
+        onArtworkLayout={onArtworkLayout}
       />
     ),
-    [height, savedIds, insetTop, insetBottom],
+    [height, savedIds, onBurst, onArtworkLayout],
   );
 
   const getItemLayout = useCallback(
@@ -76,7 +149,7 @@ export function Feed({ items, loading, error, onEndReached, onRetry, insetTop, i
   return (
     <View style={styles.root} onLayout={onLayout}>
       {height > 0 && items.length > 0 && (
-        <FlatList
+        <Animated.FlatList
           data={items}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
@@ -87,6 +160,8 @@ export function Feed({ items, loading, error, onEndReached, onRetry, insetTop, i
           decelerationRate="fast"
           disableIntervalMomentum
           showsVerticalScrollIndicator={false}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
           onViewableItemsChanged={onViewableItemsChanged}
           viewabilityConfig={VIEWABILITY}
           windowSize={3}
@@ -103,6 +178,48 @@ export function Feed({ items, loading, error, onEndReached, onRetry, insetTop, i
         />
       )}
 
+      {height > 0 && items.length > 0 && (
+        <PreviewPool
+          items={items}
+          current={Math.min(current, items.length - 1)}
+          pageHeight={height}
+          rects={rects}
+          scrollY={scrollY}
+          active={focused}
+          contentInsetTop={insetTop}
+        />
+      )}
+
+      {height > 0 &&
+        overlayIndexes(current, items.length).map((index) => {
+          const item = items[index];
+          const channel = channelOf(item.list, lists);
+          return (
+            <OverlayFrame key={item.id} top={index * height} height={height} scrollY={scrollY}>
+              <SlideOverlay
+                item={item}
+                channel={channel}
+                saved={savedIds.has(item.id)}
+                followed={followedKeys.has(channel.key)}
+                inChannel={channel.key === channelKey}
+                insetTop={insetTop}
+                insetBottom={insetBottom}
+                onBurst={onBurst}
+              />
+            </OverlayFrame>
+          );
+        })}
+
+      {burstKey > 0 && burstRect && (
+        <View
+          key={burstKey}
+          pointerEvents="none"
+          style={[styles.burst, { left: burstRect.x, top: burstRect.y, width: burstRect.width, height: burstRect.height }]}
+        >
+          <RNText style={styles.burstHeart}>♥</RNText>
+        </View>
+      )}
+
       {items.length === 0 && (
         <View style={[styles.center, styles.fill]}>
           {loading ? (
@@ -113,7 +230,7 @@ export function Feed({ items, loading, error, onEndReached, onRetry, insetTop, i
                 <Text textStyle={{ fontSize: 18, fontWeight: '700', color: colors.text, textAlign: 'center' }}>
                   {error ?? 'Nothing here yet.'}
                 </Text>
-                {onRetry ? <Button label="Try again" onPress={onRetry} /> : null}
+                {onRetry ? <Button label={retryLabel} onPress={onRetry} /> : null}
               </Column>
             </Host>
           )}
@@ -123,8 +240,37 @@ export function Feed({ items, loading, error, onEndReached, onRetry, insetTop, i
   );
 }
 
+/** Keeps a slide's overlay over its slide while the pager scrolls (native driver). */
+function OverlayFrame({ top, height, scrollY, children }: {
+  top: number;
+  height: number;
+  scrollY: Animated.Value;
+  children: ReactNode;
+}) {
+  const translateY = useMemo(() => Animated.subtract(top, scrollY), [top, scrollY]);
+  return (
+    <Animated.View pointerEvents="box-none" style={[styles.overlay, { height, transform: [{ translateY }] }]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+function overlayIndexes(current: number, count: number): number[] {
+  const out: number[] = [];
+  for (let i = Math.max(0, current - OVERLAY_RANGE); i <= Math.min(count - 1, current + OVERLAY_RANGE); i++) out.push(i);
+  return out;
+}
+
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
+  overlay: { position: 'absolute', top: 0, left: 0, right: 0 },
+  root: { flex: 1, backgroundColor: colors.background, overflow: 'hidden' },
   fill: { ...StyleSheet.absoluteFill },
   center: { alignItems: 'center', justifyContent: 'center' },
+  burst: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  burstHeart: {
+    fontSize: 120,
+    color: colors.accent,
+    textShadowColor: '#000000AA',
+    textShadowRadius: 16,
+  },
 });

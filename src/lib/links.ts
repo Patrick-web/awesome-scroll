@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { Platform, Share } from 'react-native';
 
-import type { FeedItem } from './types';
+import type { FeedItem, RepoRef } from './types';
 
 /**
  * Open a link. On iOS/Android this pushes the in-app browser screen. On web it
@@ -14,6 +14,35 @@ export function openLink(url: string, title?: string) {
     return;
   }
   router.push({ pathname: '/browser', params: { url, title: title ?? '' } });
+}
+
+/** Open a repo's README as a swipeable list feed (works for lists outside the index). */
+export function openRepoFeed({ owner, repo }: RepoRef) {
+  router.push({ pathname: '/topic/[owner]/[repo]', params: { owner, repo } });
+}
+
+/** Items opened with `expand()`, so the README screen can offer Save. */
+const expanded = new Map<string, FeedItem>();
+
+export function expandedItem(id: string | undefined): FeedItem | undefined {
+  return id ? expanded.get(id) : undefined;
+}
+
+/**
+ * Open a card full screen: GitHub repos open the README reader (already
+ * fetched for the preview, so it's instant); other links open the browser.
+ */
+export function expand(item: FeedItem) {
+  if (!item.github) {
+    openLink(item.url, item.name);
+    return;
+  }
+  expanded.set(item.id, item);
+  if (expanded.size > 20) expanded.delete(expanded.keys().next().value!);
+  router.push({
+    pathname: '/readme',
+    params: { owner: item.github.owner, repo: item.github.repo, id: item.id },
+  });
 }
 
 export async function shareItem(item: Pick<FeedItem, 'name' | 'url' | 'description'>) {

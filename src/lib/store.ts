@@ -1,22 +1,27 @@
 import { useSyncExternalStore } from 'react';
 
 import { getJSON, setJSON } from './storage';
-import type { FeedItem } from './types';
+import type { AwesomeList, FeedItem } from './types';
 
 /**
- * Saved items and seen history, kept in memory for synchronous reads and
+ * Saved items, seen history and recently pasted lists, kept in memory for synchronous reads and
  * persisted to device storage. Shared across tabs via useSyncExternalStore.
  */
 type State = {
   ready: boolean;
   saved: FeedItem[];
   seen: Set<string>;
+  /** Lists opened from a pasted or shared link that aren't in the index, newest first. */
+  pasted: AwesomeList[];
+  /** Followed lists ("channels"), newest first. Their entries make up the Following feed. */
+  followed: AwesomeList[];
 };
 
 /** Cap the seen history so storage stays small. Oldest ids are dropped first. */
 const MAX_SEEN = 10_000;
+const MAX_PASTED = 10;
 
-let state: State = { ready: false, saved: [], seen: new Set() };
+let state: State = { ready: false, saved: [], seen: new Set(), pasted: [], followed: [] };
 const listeners = new Set<() => void>();
 let seenOrder: string[] = [];
 let persistSeenTimer: ReturnType<typeof setTimeout> | undefined;
@@ -36,12 +41,14 @@ let hydrating: Promise<void> | undefined;
 /** Load saved items and seen history from storage. Safe to call repeatedly. */
 export function hydrate(): Promise<void> {
   hydrating ??= (async () => {
-    const [saved, seen] = await Promise.all([
+    const [saved, seen, pasted, followed] = await Promise.all([
       getJSON<FeedItem[]>('saved'),
       getJSON<string[]>('seen'),
+      getJSON<AwesomeList[]>('pasted'),
+      getJSON<AwesomeList[]>('followed'),
     ]);
     seenOrder = seen ?? [];
-    emit({ ready: true, saved: saved ?? [], seen: new Set(seenOrder) });
+    emit({ ready: true, saved: saved ?? [], seen: new Set(seenOrder), pasted: pasted ?? [], followed: followed ?? [] });
   })();
   return hydrating;
 }
@@ -88,6 +95,34 @@ export function clearSeen() {
   seenOrder = [];
   emit({ seen: new Set() });
   void setJSON('seen', []);
+}
+
+/** Remember a list opened from a pasted link, so Topics can offer it again. */
+export async function rememberPasted(list: AwesomeList) {
+  await hydrate();
+  if (state.pasted[0]?.key === list.key) return;
+  const pasted = [list, ...state.pasted.filter((l) => l.key !== list.key)].slice(0, MAX_PASTED);
+  emit({ pasted });
+  void setJSON('pasted', pasted);
+}
+
+export function forgetPasted(key: string) {
+  const pasted = state.pasted.filter((l) => l.key !== key);
+  emit({ pasted });
+  void setJSON('pasted', pasted);
+}
+
+export function isFollowed(key: string): boolean {
+  return state.followed.some((l) => l.key === key);
+}
+
+/** Follow or unfollow a list. Returns whether it's followed afterwards. */
+export function toggleFollow(list: AwesomeList): boolean {
+  const nowFollowed = !isFollowed(list.key);
+  const followed = nowFollowed ? [list, ...state.followed] : state.followed.filter((l) => l.key !== list.key);
+  emit({ followed });
+  void setJSON('followed', followed);
+  return nowFollowed;
 }
 
 export function useStore(): State {

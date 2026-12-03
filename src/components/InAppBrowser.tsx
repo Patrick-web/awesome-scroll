@@ -1,4 +1,3 @@
-import { Button, Column, Host, Row, Text } from '@expo/ui';
 import * as Linking from 'expo-linking';
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -9,48 +8,30 @@ import type { WebViewProgressEvent } from 'react-native-webview/lib/WebViewTypes
 import { colors } from '@/constants/theme';
 import { displayHost, shareItem } from '@/lib/links';
 
+import { ICON, IconButton, SheetHeader } from './SheetHeader';
+
 type Props = { url: string; title?: string; onClose: () => void };
 
 /**
- * In-app browser (iOS/Android). Toolbar: close, page title and host, back,
- * reload, share, and "Open in browser" to hand off to the system browser.
+ * In-app browser (iOS/Android). Header with close, page title and host; a
+ * Safari-style toolbar at the bottom (back, forward, reload, share, open in
+ * the system browser), where thumbs reach.
  */
 export function InAppBrowser({ url, title, onClose }: Props) {
   const insets = useSafeAreaInsets();
   const web = useRef<WebView<object>>(null);
-  const [nav, setNav] = useState({ url, title: title ?? '', canGoBack: false });
+  const [nav, setNav] = useState({ url, title: title ?? '', canGoBack: false, canGoForward: false });
   const [progress, setProgress] = useState(0);
 
   const onNavigationStateChange = (s: WebViewNavigation) =>
-    setNav({ url: s.url, title: s.title || nav.title, canGoBack: s.canGoBack });
+    setNav((n) => ({ url: s.url, title: s.title || n.title, canGoBack: s.canGoBack, canGoForward: s.canGoForward }));
+
+  const host = displayHost(nav.url);
+  const share = () => void shareItem({ name: nav.title || host, url: nav.url, description: '' });
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <Host matchContents={{ vertical: true }} style={styles.toolbar} colorScheme="dark" seedColor={colors.accent}>
-        <Column spacing={6}>
-          <Row alignment="center" spacing={4}>
-            <Button label="✕" variant="text" onPress={onClose} />
-            <Column spacing={0}>
-              <Text numberOfLines={1} textStyle={{ fontSize: 15, fontWeight: '700', color: colors.text }}>
-                {nav.title || displayHost(nav.url)}
-              </Text>
-              <Text numberOfLines={1} textStyle={{ fontSize: 12, color: colors.textMuted }}>
-                {displayHost(nav.url)}
-              </Text>
-            </Column>
-          </Row>
-          <Row alignment="center" spacing={6}>
-            <Button label="‹ Back" variant="text" disabled={!nav.canGoBack} onPress={() => web.current?.goBack()} />
-            <Button label="⟳ Reload" variant="text" onPress={() => web.current?.reload()} />
-            <Button
-              label="Share"
-              variant="text"
-              onPress={() => void shareItem({ name: nav.title || displayHost(nav.url), url: nav.url, description: '' })}
-            />
-            <Button label="↗ Open in browser" variant="outlined" onPress={() => void Linking.openURL(nav.url)} />
-          </Row>
-        </Column>
-      </Host>
+      <SheetHeader title={nav.title || host} subtitle={host} onClose={onClose} />
       <View style={styles.progressTrack}>
         {progress < 1 && <View style={[styles.progressBar, { width: `${Math.max(progress, 0.05) * 100}%` }]} />}
       </View>
@@ -65,14 +46,33 @@ export function InAppBrowser({ url, title, onClose }: Props) {
         forceDarkOn
         setSupportMultipleWindows={false}
       />
+      <View style={[styles.toolbar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+        <IconButton icon={ICON.back} label="Back" disabled={!nav.canGoBack} onPress={() => web.current?.goBack()} />
+        <IconButton
+          icon={ICON.forward}
+          label="Forward"
+          disabled={!nav.canGoForward}
+          onPress={() => web.current?.goForward()}
+        />
+        <IconButton icon={ICON.reload} label="Reload" onPress={() => web.current?.reload()} />
+        <IconButton icon={ICON.share} label="Share" onPress={share} />
+        <IconButton icon={ICON.browser} label="Open in browser" onPress={() => void Linking.openURL(nav.url)} />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  toolbar: { width: '100%', paddingHorizontal: 8, paddingBottom: 8 },
   progressTrack: { height: 2, backgroundColor: colors.surface },
   progressBar: { height: 2, backgroundColor: colors.accent },
   web: { flex: 1, backgroundColor: colors.background },
+  toolbar: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    paddingTop: 4,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+    backgroundColor: colors.background,
+  },
 });

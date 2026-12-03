@@ -7,7 +7,9 @@ import type { AwesomeList, FeedItem } from '@/lib/types';
 
 export type FeedSource =
   | { kind: 'topic'; list: AwesomeList }
-  | { kind: 'surprise'; lists: AwesomeList[] };
+  | { kind: 'surprise'; lists: AwesomeList[] }
+  /** Every entry of the followed lists, mixed, unseen first. */
+  | { kind: 'following'; lists: AwesomeList[] };
 
 type FeedState = {
   items: FeedItem[];
@@ -39,7 +41,13 @@ export function useFeed(source: FeedSource | undefined) {
   const sourceRef = useRef(source);
 
   // The source object changes identity on every render; this key doesn't.
-  const sourceKey = !source ? '' : source.kind === 'topic' ? `topic:${source.list.key}` : 'surprise';
+  const sourceKey = !source
+    ? ''
+    : source.kind === 'topic'
+      ? `topic:${source.list.key}`
+      : source.kind === 'following'
+        ? `following:${source.lists.map((l) => l.key).sort().join(',')}`
+        : 'surprise';
 
   /** Append one surprise batch. Returns false if the feed was restarted meanwhile. */
   const appendSurpriseBatch = useCallback(async (lists: AwesomeList[], gen: number) => {
@@ -75,7 +83,20 @@ export function useFeed(source: FeedSource | undefined) {
         if (source.kind === 'topic') {
           const items = orderTopicFeed(await loadList(source.list), getSeen());
           if (gen !== generation.current) return;
-          setState({ items, loading: false, error: items.length ? undefined : 'This list has no entries we could read.' });
+          setState({ items, loading: false, error: items.length ? undefined : "No entries found. This repo may not be an awesome-style list." });
+        } else if (source.kind === 'following') {
+          const results = await Promise.allSettled(source.lists.map(loadList));
+          if (gen !== generation.current) return;
+          // The same project can appear in several followed lists; show it once.
+          const byUrl = new Map<string, FeedItem>();
+          for (const r of results) if (r.status === 'fulfilled') for (const i of r.value) if (!byUrl.has(i.url)) byUrl.set(i.url, i);
+          const items = orderTopicFeed([...byUrl.values()], getSeen());
+          const failed = results.every((r) => r.status === 'rejected');
+          setState({
+            items,
+            loading: false,
+            error: items.length ? undefined : failed ? "Couldn't load your followed lists. Check your connection." : 'Nothing to show yet.',
+          });
         } else {
           await appendSurpriseBatch(source.lists, gen);
         }

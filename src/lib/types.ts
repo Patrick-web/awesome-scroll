@@ -13,6 +13,8 @@ export type AwesomeList = RepoRef & {
   description: string;
   /** Index section, e.g. "Platforms" or "Front-End Development". */
   category: string;
+  /** The list's logo (first non-badge image in its README), when it has one. */
+  logo?: string;
 };
 
 /** One entry parsed out of an awesome list's README. */
@@ -24,8 +26,8 @@ export type FeedItem = {
   description: string;
   /** Heading path inside the list, e.g. ["UI Components", "Buttons"]. */
   path: string[];
-  /** The list this item came from. */
-  list: Pick<AwesomeList, 'key' | 'title' | 'owner' | 'repo'>;
+  /** The list this item came from: its "channel" in the feed. */
+  list: Pick<AwesomeList, 'key' | 'title' | 'owner' | 'repo' | 'logo'>;
   /** Set when `url` points at a GitHub repository. */
   github?: RepoRef;
 };

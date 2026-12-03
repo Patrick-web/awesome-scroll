@@ -61,16 +61,46 @@ A few lists don't use bullets at all. Some use tables, some use one heading per 
 
 **Topic feed**: one list, shuffled, with items you haven't seen first and seen ones after, so the feed doesn't simply end.
 
+**Pasted links**: `parseRepoInput()` (`src/lib/github.ts`) finds a repo in pasted or shared text. It accepts github.com URLs with any sub-path, scheme-less URLs, `raw.githubusercontent.com`, `owner.github.io/repo`, and bare `owner/repo` when that's all that was pasted. `useList()` returns a made-up list (category `Pasted`) for repos that aren't in the index, so any repo opens through the normal topic feed and parser. Repos that turn out to have entries go into a "recently pasted" list (last 10, in storage) shown at the top of Topics. There are three ways in:
+
+- the Topics search field (a pasted URL adds an "open as feed" row)
+- **📋 Paste link** (`expo-clipboard`)
+- the OS share sheet (`expo-share-intent`, `src/components/ShareIntentHandler.tsx`)
+
+The share sheet is native code, so it's switched off in Expo Go and on web. It works in development and release builds. On iOS the share extension reopens the app with a `dataUrl=` deep link, which `src/app/+native-intent.ts` sends to `/`. Building the iOS extension on EAS needs a single extension target (see the expo-share-intent README).
+
 **Surprise me**: endless. Each batch takes 3 random unseen items from each of 4 random lists. The last 24 lists used are avoided so consecutive batches differ. Randomly chosen lists are where the hidden gems come from, since most of the ~670 lists are ones you'd never open on purpose. A new batch loads when fewer than 4 cards remain below the current one.
 
 ## Cards
 
+Each slide is full screen, in three layers:
+
+1. `FeedCard`: the background artwork and the tap target (tap expands, double-tap saves with a heart burst).
+2. `PreviewPool`: the live README or site, filling the slide (below).
+3. `SlideOverlay`: scrims, the channel (`@list title`), name, description, `#section` tags and host at the bottom left, and the right rail (channel avatar with follow badge, Save, Share, Open, GitHub). `Feed` draws overlays for the previous, current and next slide and moves them with the same scroll offset as the pool. Empty overlay areas pass touches through, so swiping still works.
+
+**Channels.** An item's channel is the awesome list it came from. Repos have no logo field, so `findReadmeLogo()` (`src/lib/github.ts`) takes the first non-badge image near the top of the list's README while parsing it, and stores it as `list.logo`. Lists without one get a tinted letter. Following a list stores it under `followed`; the Following tab (`src/app/(tabs)/following.tsx`) feeds from all followed lists, mixed and unseen first.
+
+Artwork:
+
+
 - **GitHub repos** show GitHub's social preview image (`opengraph.githubassets.com/1/<owner>/<repo>`), which includes the repo name, description, star count and language without an API call.
 - **Other links** get a styled card with the site's domain.
 
-Tapping a card opens the link:
+That artwork is the fallback. On top of it, `PreviewPool` (`src/components/preview/`) shows the real content:
 
-- **iOS/Android**: an in-app browser (`src/app/browser.tsx`, `react-native-webview`) with reload, share and "Open in browser" (the system default browser).
+- A fixed set of WebViews is layered over the feed and moved with the scroll offset (native-driver `Animated`), so each sits over a card's artwork. Cards never own a WebView; swiping re-targets the slots, so no native view is created or destroyed while scrolling.
+- **3 README slots** hold the previous, current and next card (slot = index % 3). Each loads one HTML shell once; READMEs are swapped in with injected JS, with no page load. The next card's README is painted while you look at the current one.
+- READMEs are fetched with `fetchReadme()`, kept in an in-memory LRU (`src/lib/readmeCache.ts`), and prefetched as text 3 cards past the next. They aren't persisted, because AsyncStorage is small on Android.
+- `src/lib/readmeHtml.ts` renders markdown with `marked` (previews only render the first 20 KB), strips scripts, frames and `on*` handlers, and rewrites relative URLs (images → `raw.githubusercontent.com`, links → `github.com/.../blob/HEAD/`). The shell's CSP only allows its own nonce'd script.
+- **1 site slot** loads a non-GitHub link only after the card has been current for 350 ms, and drops it to `about:blank` as soon as you leave. Sites are never preloaded.
+- The layer ignores touches, so swipes, taps and double-taps still reach the cards. A slot fades in only after it reports that it has painted.
+- On web, README slots are sandboxed `<iframe srcdoc>` (no scripts); other links keep the placeholder, since sites refuse framing.
+- READMEs in other formats (`README.rst`, etc.) aren't fetched, so those cards keep the image.
+
+Tapping a card expands it: GitHub repos open the full README reader (`src/app/readme.tsx`, instant because the text is cached); other links open the browser:
+
+- **iOS/Android**: an in-app browser (`src/app/browser.tsx`, `react-native-webview`). The header (`SheetHeader`) has close, page title and host; a progress bar shows loading; the bottom toolbar has back, forward, reload, share and "Open in browser" (the system default browser). The README reader uses the same header, with Save, Share and Open on GitHub as icons.
 - **Web**: a new browser tab. Most sites forbid being embedded in another page, so an in-page browser wouldn't work there.
 
 ## Storage
@@ -83,6 +113,8 @@ Everything stays on the device (AsyncStorage, which is `localStorage` on web), u
 | `cache:list:<owner>/<repo>` | Parsed items of one list |
 | `saved` | Saved items, newest first |
 | `seen` | Ids of items already shown (last 10,000) |
+| `followed` | Followed lists |
+| `pasted` | Recently pasted lists (last 10) |
 
 Cached lists are used for 24 hours. If refreshing fails (for example, offline), the stale copy is used instead, so lists you've opened before keep working without a connection.
 

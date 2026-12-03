@@ -1,4 +1,4 @@
-import { parseGitHubRepo } from './github';
+import { findReadmeLogo, parseGitHubRepo } from './github';
 import { parseMarkdownList } from './parse';
 import type { AwesomeList, FeedItem, RepoRef } from './types';
 
@@ -35,6 +35,7 @@ export function parseIndex(markdown: string): AwesomeList[] {
 /** Turn one awesome list's README into feed items. */
 export function parseList(markdown: string, list: AwesomeList): FeedItem[] {
   const self = listKey(list);
+  const logo = findReadmeLogo(markdown, list);
   return parseMarkdownList(markdown, list)
     .map((entry): FeedItem => {
       const github = parseGitHubRepo(entry.url) ?? undefined;
@@ -44,7 +45,7 @@ export function parseList(markdown: string, list: AwesomeList): FeedItem[] {
         url: entry.url,
         description: entry.description,
         path: entry.path,
-        list: { key: list.key, title: list.title, owner: list.owner, repo: list.repo },
+        list: { key: list.key, title: list.title, owner: list.owner, repo: list.repo, logo },
         github,
       };
     })

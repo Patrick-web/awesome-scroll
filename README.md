@@ -12,8 +12,11 @@ Built with [Expo](https://expo.dev) (SDK 58), [Expo Router](https://docs.expo.de
 
 - **Surprise feed**: endless. Each batch takes a few random unseen items from a few random lists.
 - **Topics**: all ~670 awesome lists from the master index, with search, a category picker and a 🎲 random pick. Opening one gives a shuffled feed of that list, unseen items first.
-- **Cards**: GitHub repos show GitHub's preview image (name, description, stars, language). Other links get a tinted card with the domain.
-- **In-app browser** (iOS/Android): opens links without leaving the app, with back, reload, share and **Open in browser** (system default). On web, links open in a new tab.
+- **Paste a link**: open any GitHub repo as a feed, including awesome lists that aren't in the index. Paste a URL or `owner/repo` into the Topics search, tap **📋 Paste link**, or share a GitHub link to the app from another app's share sheet (share sheet needs a development or release build, not Expo Go). Recently pasted lists are shown at the top of Topics.
+- **Social-style slides**: the live preview fills the whole slide. The name, description, section tags and the list it came from (its **channel**, shown as `@list`) sit on top at the bottom left. A rail on the right has the channel's avatar with a follow badge, Save, Share, Open and GitHub.
+- **Following tab**: follow a list from the rail or the topic screen header. The Following tab mixes entries from every list you follow, unseen first. Tap a chip to open that list, long-press it to unfollow.
+- **Live previews**: each slide shows the repo's README (rendered in-app, dark theme), or for other links the live website once you stop on the card. The next card's README is already drawn before you swipe. Tap to read the full README; GitHub's preview image shows until the live preview is ready.
+- **In-app browser** (iOS/Android): opens links without leaving the app. Close, title and host at the top, a load progress bar, and a toolbar at the bottom with back, forward, reload, share and **Open in browser** (system default). On web, links open in a new tab.
 - **Saved tab**: double-tap a card or press Save.
 - **Seen tracking**: items you've already scrolled past are skipped (resettable).
 - **Offline**: parsed lists are cached for 24 hours, and the stale copy is used when there's no connection.
@@ -64,15 +67,26 @@ Release APKs are signed with the Expo template's debug keystore. That's fine for
 src/
   app/                       Expo Router routes
     _layout.tsx              root stack, dark theme
-    (tabs)/_layout.tsx       native tabs: Surprise / Topics / Saved
+    (tabs)/_layout.tsx       native tabs: Surprise / Following / Topics / Saved
     (tabs)/index.tsx         Surprise feed
+    (tabs)/following.tsx     feed mixed from followed lists
     (tabs)/topics.tsx        list browser (search, category, random)
     (tabs)/saved.tsx         saved items, reset seen history, clear cache
     topic/[owner]/[repo].tsx feed for one awesome list
     browser.tsx              in-app browser route
+    readme.tsx               full-screen README reader
+    +native-intent.ts        routes the iOS share-extension deep link home
   components/
     Feed.tsx                 full-screen vertical pager
-    FeedCard.tsx             one card (tap opens, double-tap saves)
+    FeedCard.tsx             slide background (tap expands, double-tap saves)
+    SlideOverlay.tsx         text, channel and right rail drawn over a slide
+    RailButton.tsx           rail icon buttons (SF Symbols on iOS)
+    SheetHeader.tsx          header and icon buttons for the reader and browser
+    preview/PreviewPool.tsx  reused WebViews layered over the cards
+    preview/ReadmeSlot.tsx   README preview slot (iframe on web)
+    preview/SiteSlot.tsx     live-site slot (none on web)
+    ReadmeView.tsx           full README WebView (iframe on web)
+    ShareIntentHandler.tsx   opens links shared from other apps
     InAppBrowser.tsx         WebView browser (iOS/Android)
     InAppBrowser.web.tsx     web fallback (new tab)
   hooks/
@@ -81,12 +95,14 @@ src/
   lib/
     parse.ts                 tolerant awesome-list markdown parser
     catalog.ts               index → lists, README → feed items
-    github.ts                raw README fetch, repo URL parsing, preview images
+    github.ts                raw README fetch, repo URL / pasted-text parsing, preview images
     lists.ts                 cached loaders
     feed.ts                  shuffling and batch mixing
-    store.ts                 saved and seen state (useSyncExternalStore)
+    store.ts                 saved, seen, followed and pasted state (useSyncExternalStore)
     storage.ts               AsyncStorage helpers and the cache
-    links.ts                 open, share, haptics
+    links.ts                 open, expand, share, haptics
+    readmeCache.ts           in-memory README cache and prefetch
+    readmeHtml.ts            README markdown → sanitized HTML document
   constants/theme.ts         colors
 scripts/check-parser.ts      parser smoke test against live READMEs
 .github/workflows/           CI and Android APK builds

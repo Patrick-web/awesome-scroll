@@ -1,13 +1,17 @@
 import { Button, Column, Host, List, ListItem, Picker, Row, Text, TextInput } from '@expo/ui';
+import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors } from '@/constants/theme';
 import { useIndex } from '@/hooks/useIndex';
 import { pickRandom } from '@/lib/feed';
-import type { AwesomeList } from '@/lib/types';
+import { parseRepoInput } from '@/lib/github';
+import { openRepoFeed } from '@/lib/links';
+import { useStore } from '@/lib/store';
+import type { AwesomeList, RepoRef } from '@/lib/types';
 
 const ALL = '__all__';
 
@@ -15,10 +19,35 @@ function openTopic(list: AwesomeList) {
   router.push({ pathname: '/topic/[owner]/[repo]', params: { owner: list.owner, repo: list.repo } });
 }
 
-/** Browse and search every awesome list in the index, grouped by category. */
+/** Open the GitHub repo on the clipboard as a list feed. */
+async function pasteLink() {
+  let text = '';
+  try {
+    text = await Clipboard.getStringAsync();
+  } catch {
+    // Paste denied (iOS) or clipboard unavailable (web without permission).
+  }
+  const ref = parseRepoInput(text);
+  if (ref) openRepoFeed(ref);
+  else Alert.alert('No GitHub repo link on the clipboard', 'Copy a link to an awesome list, like github.com/vinta/awesome-python.');
+}
+
+type TopicRow =
+  | { kind: 'link'; ref: RepoRef }
+  | { kind: 'pasted'; list: AwesomeList }
+  | { kind: 'index'; list: AwesomeList };
+
+const rowKey = (r: TopicRow) => (r.kind === 'link' ? `link:${r.ref.owner}/${r.ref.repo}` : `${r.kind}:${r.list.key}`);
+
+/**
+ * Browse and search every awesome list in the index, grouped by category. A
+ * pasted GitHub link (in the search field or from the clipboard) opens any
+ * repo as a feed, and recently pasted lists are listed first.
+ */
 export default function TopicsScreen() {
   const insets = useSafeAreaInsets();
   const { lists, error, retry } = useIndex();
+  const { pasted } = useStore();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string>(ALL);
   const deferredQuery = useDeferredValue(query);
@@ -34,14 +63,37 @@ export default function TopicsScreen() {
     );
   }, [lists, category, deferredQuery]);
 
-  const renderRow = useCallback(
-    ({ item }: { item: AwesomeList }) => (
-      <ListItem onPress={() => openTopic(item)} supportingText={item.description || `${item.owner}/${item.repo}`}>
-        <Text textStyle={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{item.title}</Text>
+  // A typed or pasted URL / owner/repo gets an "open as feed" row on top.
+  const linkRef = useMemo(() => (/[/.]/.test(deferredQuery) ? parseRepoInput(deferredQuery) : null), [deferredQuery]);
+
+  const rows = useMemo<TopicRow[]>(() => {
+    const q = deferredQuery.trim().toLowerCase();
+    const recent = category === ALL ? pasted.filter((l) => !q || l.key.includes(q) || l.title.toLowerCase().includes(q)) : [];
+    return [
+      ...(linkRef ? [{ kind: 'link', ref: linkRef } as const] : []),
+      ...recent.map((list) => ({ kind: 'pasted', list }) as const),
+      ...filtered.map((list) => ({ kind: 'index', list }) as const),
+    ];
+  }, [linkRef, pasted, filtered, category, deferredQuery]);
+
+  const renderRow = useCallback(({ item }: { item: TopicRow }) => {
+    if (item.kind === 'link') {
+      return (
+        <ListItem onPress={() => openRepoFeed(item.ref)} supportingText="Open this repo as a feed">
+          <Text textStyle={{ fontSize: 16, fontWeight: '700', color: colors.accent }}>
+            {`🔗 github.com/${item.ref.owner}/${item.ref.repo}`}
+          </Text>
+        </ListItem>
+      );
+    }
+    const { list } = item;
+    const sub = list.description || `${list.owner}/${list.repo}`;
+    return (
+      <ListItem onPress={() => openTopic(list)} supportingText={item.kind === 'pasted' ? `Pasted · ${list.owner}/${list.repo}` : sub}>
+        <Text textStyle={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{list.title}</Text>
       </ListItem>
-    ),
-    [],
-  );
+    );
+  }, []);
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
@@ -53,7 +105,17 @@ export default function TopicsScreen() {
               {lists ? `${filtered.length} lists` : ''}
             </Text>
           </Row>
-          <TextInput placeholder="Search lists: react, rust, security…" onChangeText={setQuery} />
+          <TextInput
+            placeholder="Search lists, or paste a GitHub link"
+            onChangeText={setQuery}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="go"
+            onSubmitEditing={() => {
+              const ref = parseRepoInput(query);
+              if (ref) openRepoFeed(ref);
+            }}
+          />
           <Row alignment="center" spacing={8}>
             <Picker selectedValue={category} onValueChange={setCategory} accessibilityLabel="Category">
               <Picker.Item label="All categories" value={ALL} />
@@ -70,6 +132,7 @@ export default function TopicsScreen() {
                 if (pick) openTopic(pick);
               }}
             />
+            <Button label="📋 Paste link" variant="outlined" onPress={() => void pasteLink()} />
           </Row>
         </Column>
       </Host>
@@ -90,7 +153,7 @@ export default function TopicsScreen() {
       ) : (
         <Host style={styles.listHost} colorScheme="dark" seedColor={colors.accent}>
           <List>
-            <List.ForEach data={filtered} keyExtractor={(l) => l.key} estimatedItemSize={72}>
+            <List.ForEach data={rows} keyExtractor={rowKey} estimatedItemSize={72}>
               {renderRow}
             </List.ForEach>
           </List>
